@@ -5,3 +5,5 @@ Frameworks/
 .DS_Store
 # Hochlade-Skript bleibt lokal
 github-hochladen.sh
+release.sh
+*.zip

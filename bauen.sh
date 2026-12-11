@@ -37,11 +37,19 @@ fi
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
-echo "Kompiliere …"
-swiftc -O -o "$APP/Contents/MacOS/Flimmerkiste" main.swift \
-  -F Frameworks -framework VLCKit -framework Cocoa \
-  -import-objc-header bruecke.h \
-  -Xlinker -rpath -Xlinker @executable_path/../Frameworks
+# Für alle Prozessoren bauen, die VLCKit mitbringt (Apple Silicon und Intel)
+ARCHS=$(lipo -archs Frameworks/VLCKit.framework/VLCKit 2>/dev/null || uname -m)
+TEILE=()
+for A in $ARCHS; do
+  echo "Kompiliere für $A …"
+  swiftc -O -target "$A-apple-macos13.0" -o "flimmerkiste-$A" main.swift \
+    -F Frameworks -framework VLCKit -framework Cocoa \
+    -import-objc-header bruecke.h \
+    -Xlinker -rpath -Xlinker @executable_path/../Frameworks
+  TEILE+=("flimmerkiste-$A")
+done
+lipo -create "${TEILE[@]}" -output "$APP/Contents/MacOS/Flimmerkiste"
+rm -f flimmerkiste-arm64 flimmerkiste-x86_64
 cp -R Frameworks/VLCKit.framework "$APP/Contents/Frameworks/"
 cp Info.plist "$APP/Contents/Info.plist"
 echo "Erzeuge App-Symbol …"

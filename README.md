@@ -17,13 +17,26 @@
 - **Stabil:** Bricht die Verbindung zu tvheadend ab, verbindet sich die App von selbst neu. Der Puffer bleibt dabei erhalten.
 - **Bild und Ton:** Die Wiedergabe läuft über VLCKit. Damit klappen alle üblichen Sat-, Kabel- und DVB-T-Formate, auch MPEG-2 (SD), H.264 (HD) und Dolby-Ton.
 
-## Voraussetzungen
+## Fertige App herunterladen
+
+Unter [Releases](https://github.com/pr0xyzer/flimmerkiste/releases/latest) gibt es die fertige App als ZIP – ohne Xcode, ohne Bauen.
+
+1. ZIP herunterladen, entpacken und **Flimmerkiste.app** in den Ordner **Programme** ziehen.
+2. Die App ist nicht bei Apple notarisiert. Beim ersten Öffnen deshalb **Rechtsklick → Öffnen → Öffnen** wählen oder unter *Systemeinstellungen → Datenschutz & Sicherheit* auf **„Dennoch öffnen“** klicken.
+3. Meldet macOS, die App sei „beschädigt“, einmal im Terminal ausführen:
+   `xattr -dr com.apple.quarantine /Applications/Flimmerkiste.app`
+
+Läuft auf macOS 13 oder neuer, auf Apple Silicon und Intel.
+
+## Selbst bauen
+
+### Voraussetzungen
 
 - macOS 13 (Ventura) oder neuer
 - Xcode oder die Xcode-Kommandozeilentools: `xcode-select --install`
 - ein tvheadend-Server im Netz, Web-Port 9981
 
-## Bauen
+### Bauen
 
 Repository herunterladen (oder als ZIP entpacken) und im Terminal bauen:
 
