@@ -15,6 +15,7 @@
 - **Lautstärke:** Regler unten rechts, bis 150 %. Die Lautstärke bleibt beim Senderwechsel und Neustart erhalten.
 - **Fenster:** Das Bild ist immer 16:9, ohne schwarze Ränder. Das Fenster kann immer im Vordergrund bleiben, drei feste Größen und Vollbild gibt es auch.
 - **Stabil:** Bricht die Verbindung zu tvheadend ab, verbindet sich die App von selbst neu. Der Puffer bleibt dabei erhalten.
+- **Updates:** Einmal am Tag schaut die App still nach, ob es auf GitHub eine neue Version gibt, und meldet sich nur dann. Von Hand geht das über *Flimmerkiste → Nach Updates suchen …*
 - **Bild und Ton:** Die Wiedergabe läuft über VLCKit. Damit klappen alle üblichen Sat-, Kabel- und DVB-T-Formate, auch MPEG-2 (SD), H.264 (HD) und Dolby-Ton.
 
 ## Fertige App herunterladen

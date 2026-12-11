@@ -431,6 +431,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         }
 
         window.makeKeyAndOrderFront(nil)
+        // höchstens einmal am Tag still nach einer neuen Version schauen
+        let letzte = defaults.double(forKey: "updateGeprueft")
+        if Date().timeIntervalSince1970 - letzte > 24 * 3600 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.pruefeUpdate(stumm: true) }
+        }
         NSApp.activate(ignoringOtherApps: true)
         window.contentView?.layoutSubtreeIfNeeded()
         passeFensterAn(animiert: false)
@@ -1020,6 +1025,76 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
     }
     @objc func serverEinstellen() { serverDialog(hinweis: nil) }
 
+    // MARK: Update-Prüfung über GitHub-Releases
+    @objc func updatesSuchen() { pruefeUpdate(stumm: false) }
+    func pruefeUpdate(stumm: Bool) {
+        // "https://github.com/NAME/REPO" → "NAME/REPO"
+        let repo = githubURL.replacingOccurrences(of: "https://github.com/", with: "")
+        guard !repo.contains("pr0xyzer"),
+              let url = URL(string: "https://api.github.com/repos/\(repo)/releases/latest") else { return }
+        var anfrage = URLRequest(url: url)
+        anfrage.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        anfrage.setValue("Flimmerkiste", forHTTPHeaderField: "User-Agent")
+        anfrage.timeoutInterval = 15
+        URLSession.shared.dataTask(with: anfrage) { [weak self] data, _, _ in
+            let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            let tag = (json?["tag_name"] as? String) ?? ""
+            let seite = (json?["html_url"] as? String) ?? "\(githubURL)/releases/latest"
+            let notizen = (json?["body"] as? String) ?? ""
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.defaults.set(Date().timeIntervalSince1970, forKey: "updateGeprueft")
+                let neu = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+                let jetzt = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+                if neu.isEmpty {
+                    if !stumm { self.meldung("Update-Prüfung nicht möglich", "GitHub ist gerade nicht erreichbar. Versuch es später noch einmal.") }
+                    return
+                }
+                guard self.istNeuer(neu, als: jetzt) else {
+                    if !stumm { self.meldung("Flimmerkiste ist aktuell", "Du hast die neueste Version \(jetzt).") }
+                    return
+                }
+                // automatisch nur einmal pro Version erinnern
+                if stumm && self.defaults.string(forKey: "updateUebersprungen") == neu { return }
+                let a = NSAlert()
+                a.messageText = "Flimmerkiste \(neu) ist da"
+                var text = "Du hast Version \(jetzt)."
+                // erste Zeilen der Release-Notizen ohne Markdown-Zeichen
+                let kurz = notizen.components(separatedBy: .newlines)
+                    .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "#*-> ").union(.whitespaces)) }
+                    .filter { !$0.isEmpty && !$0.hasPrefix("Flimmerkiste \(neu)") }
+                    .prefix(3).joined(separator: "\n")
+                if !kurz.isEmpty { text += "\n\n" + kurz }
+                a.informativeText = text
+                a.addButton(withTitle: "Herunterladen")
+                a.addButton(withTitle: "Später")
+                a.addButton(withTitle: "Diese Version überspringen")
+                switch a.runModal() {
+                case .alertFirstButtonReturn:
+                    if let u = URL(string: seite) { NSWorkspace.shared.open(u) }
+                case .alertThirdButtonReturn:
+                    self.defaults.set(neu, forKey: "updateUebersprungen")
+                default: break
+                }
+            }
+        }.resume()
+    }
+    func istNeuer(_ a: String, als b: String) -> Bool {
+        let x = a.split(separator: ".").map { Int($0) ?? 0 }
+        let y = b.split(separator: ".").map { Int($0) ?? 0 }
+        for i in 0..<max(x.count, y.count) {
+            let p = i < x.count ? x[i] : 0, q = i < y.count ? y[i] : 0
+            if p != q { return p > q }
+        }
+        return false
+    }
+    func meldung(_ titel: String, _ text: String) {
+        let a = NSAlert()
+        a.messageText = titel
+        a.informativeText = text
+        a.runModal()
+    }
+
     // MARK: Über Flimmerkiste
     @objc func ueber() {
         let absatz = NSMutableParagraphStyle()
@@ -1125,6 +1200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "Über Flimmerkiste", action: #selector(ueber), keyEquivalent: "")
+        appMenu.addItem(withTitle: "Nach Updates suchen …", action: #selector(updatesSuchen), keyEquivalent: "")
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Server einstellen …", action: #selector(serverEinstellen), keyEquivalent: ",")
         appMenu.addItem(.separator())
