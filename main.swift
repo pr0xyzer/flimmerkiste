@@ -73,6 +73,13 @@ struct Sender {
 // danach änderbar über „Sender → Favoriten bearbeiten …“
 let maxFavoriten = 6
 
+// Kurzname für die Senderleiste: „ZDF HD“ → „ZDF“
+func kurzname(_ n: String) -> String {
+    var k = n.trimmingCharacters(in: .whitespaces)
+    for endung in [" HD", " UHD", " SD"] where k.hasSuffix(endung) { k = String(k.dropLast(endung.count)) }
+    return k.isEmpty ? n : k
+}
+
 // Für „Über Flimmerkiste“ – nach dem Hochladen die echte Adresse eintragen
 let githubURL = "https://github.com/pr0xyzer/flimmerkiste"
 
@@ -286,7 +293,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
             guard let arr = defaults.array(forKey: "favoriten") as? [[String: String]] else { return [] }
             return arr.compactMap { d in
                 guard let k = d["kanal"], let n = d["name"] else { return nil }
-                return Sender(id: "k" + k, name: n, tvhName: d["tvh"] ?? n, kanalID: k, taste: "")
+                let tvh = d["tvh"] ?? n
+                return Sender(id: "k" + k, name: n == tvh ? kurzname(n) : n, tvhName: tvh, kanalID: k, taste: "")
             }
         }
         set {
@@ -784,6 +792,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
             let item = NSToolbarItem(itemIdentifier: itemIdentifier)
             item.view = obenKnopf
             item.label = "Immer im Vordergrund"
+            item.visibilityPriority = .high
             return item
         }
         if itemIdentifier == .weitere {
@@ -797,6 +806,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
             weitereMenue = p
             item.view = p
             item.label = "Weitere Sender"
+            item.visibilityPriority = .high
             fuelleWeitere()
             return item
         }
@@ -934,7 +944,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
             feld.placeholderString = "Name in der Leiste"
             if i < fav.count {
                 if let j = auswahl.firstIndex(where: { $0.kanalID == fav[i].kanalID }) { pop.selectItem(at: j + 1) }
-                if fav[i].name != fav[i].tvhName { feld.stringValue = fav[i].name }
+                if fav[i].name != kurzname(fav[i].tvhName) { feld.stringValue = fav[i].name }
             }
             feld.widthAnchor.constraint(equalToConstant: 140).isActive = true
             pop.widthAnchor.constraint(equalToConstant: 200).isActive = true
@@ -963,7 +973,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
                   let kanal = auswahl.first(where: { $0.kanalID == k }),
                   !neu.contains(where: { $0.kanalID == k }) else { continue }
             let name = feld.stringValue.trimmingCharacters(in: .whitespaces)
-            neu.append(Sender(id: "k" + k, name: name.isEmpty ? kanal.tvhName : name,
+            neu.append(Sender(id: "k" + k, name: name.isEmpty ? kurzname(kanal.tvhName) : name,
                               tvhName: kanal.tvhName, kanalID: k, taste: ""))
         }
         favoriten = neu
@@ -1025,17 +1035,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
             return NSAttributedString(string: text, attributes: a)
         }
         let t = NSMutableAttributedString()
-        t.append(NSAttributedString(string: "Live-TV vom eigenen tvheadend-Server – mit Favoriten, Programminfo und 30 Minuten Timeshift.\n\n", attributes: normal))
-        t.append(NSAttributedString(string: "Server: \(server.isEmpty ? "nicht eingestellt" : server)\n", attributes: grau))
-        t.append(NSAttributedString(string: "Sender: \(kanaele.count)  ·  Favoriten: \(favoriten.count)\n\n", attributes: grau))
+        t.append(NSAttributedString(string: "Live-TV vom eigenen tvheadend-Server – mit Favoriten, Programminfo und 30 Minuten Timeshift.\n", attributes: normal))
+        t.append(link(githubURL.replacingOccurrences(of: "https://", with: ""), githubURL))
+        t.append(NSAttributedString(string: "\n\nServer: \(server.isEmpty ? "nicht eingestellt" : server)\n", attributes: grau))
+        t.append(NSAttributedString(string: "Sender: \(kanaele.count)  ·  Favoriten: \(favoriten.count)\n", attributes: grau))
         t.append(NSAttributedString(string: "Wiedergabe mit ", attributes: grau))
         t.append(link("VLCKit", "https://code.videolan.org/videolan/VLCKit"))
-        t.append(NSAttributedString(string: " (LGPL 2.1)\nSender und EPG von ", attributes: grau))
+        t.append(NSAttributedString(string: " (LGPL 2.1) · Sender und EPG von ", attributes: grau))
         t.append(link("tvheadend", "https://tvheadend.org"))
-        t.append(NSAttributedString(string: "\n\n", attributes: grau))
-        if !githubURL.contains("pr0xyzer") {
-            t.append(link("Flimmerkiste auf GitHub", githubURL))
-        }
         NSApp.orderFrontStandardAboutPanel(options: [
             .credits: t,
             .applicationName: "Flimmerkiste",

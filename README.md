@@ -4,10 +4,12 @@
 
 <p align="center">Kleine Mac-App für Live-TV vom eigenen <b>tvheadend</b>-Server – mit Favoriten, Programminfo und 30 Minuten Timeshift.</p>
 
+<p align="center"><img src="screenshot.png" width="720" alt="Flimmerkiste mit Senderleiste, Infoleiste und Timeshift"></p>
+
 ## Funktionen
 
 - **Sender vom eigenen Server:** Die Senderliste lädt die App direkt von tvheadend. Neue Sender erscheinen von allein.
-- **Favoriten:** Bis zu 6 Sender oben in der Leiste, frei wählbar und mit eigenem Kurznamen. Alle anderen Sender stehen rechts unter **„Weitere“**.
+- **Favoriten:** Bis zu 6 Sender oben in der Leiste, frei wählbar und mit eigenem Kurznamen („HD“ wird automatisch weggelassen). Alle anderen Sender stehen rechts unter **„Weitere“**.
 - **Programminfo:** Die Infoleiste unten zeigt den Titel der laufenden Sendung, Sendezeit, Restzeit und was danach kommt. Eine dünne Linie oben an der Leiste zeigt den Fortschritt der Sendung.
 - **Timeshift:** Die App puffert die letzten 30 Minuten des laufenden Senders auf dem Mac. Damit kannst du anhalten, zurückspulen, vorspulen und mit 1,5-facher Geschwindigkeit wieder zu live aufholen.
 - **Lautstärke:** Regler unten rechts, bis 150 %. Die Lautstärke bleibt beim Senderwechsel und Neustart erhalten.
@@ -118,6 +120,7 @@ Unten links zeigt die Infoleiste **● LIVE** in Rot. Bist du zeitversetzt, steh
 | `Info.plist` | App-Name, Version, Netzwerk-Berechtigungen |
 | `bruecke.h` | Verbindung zwischen Swift und VLCKit |
 | `icon.png` | App-Icon (1024 × 1024) |
+| `screenshot.png` | Bildschirmfoto für diese Seite |
 | `.gitignore` | hält `Frameworks/` und die gebaute App aus dem Repository heraus |
 | `LICENSE` | Lizenz (CC BY-NC 4.0: Namensnennung, nicht kommerziell) |
 
