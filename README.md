@@ -1,0 +1,132 @@
+<p align="center"><img src="icon.png" width="160" alt="Flimmerkiste"></p>
+
+<h1 align="center">Flimmerkiste</h1>
+
+<p align="center">Kleine Mac-App für Live-TV vom eigenen <b>tvheadend</b>-Server – mit Favoriten, Programminfo und 30 Minuten Timeshift.</p>
+
+## Funktionen
+
+- **Sender vom eigenen Server:** Die Senderliste lädt die App direkt von tvheadend. Neue Sender erscheinen von allein.
+- **Favoriten:** Bis zu 6 Sender oben in der Leiste, frei wählbar und mit eigenem Kurznamen. Alle anderen Sender stehen rechts unter **„Weitere“**.
+- **Programminfo:** Die Infoleiste unten zeigt den Titel der laufenden Sendung, Sendezeit, Restzeit und was danach kommt. Eine dünne Linie oben an der Leiste zeigt den Fortschritt der Sendung.
+- **Timeshift:** Die App puffert die letzten 30 Minuten des laufenden Senders auf dem Mac. Damit kannst du anhalten, zurückspulen, vorspulen und mit 1,5-facher Geschwindigkeit wieder zu live aufholen.
+- **Lautstärke:** Regler unten rechts, bis 150 %. Die Lautstärke bleibt beim Senderwechsel und Neustart erhalten.
+- **Fenster:** Das Bild ist immer 16:9, ohne schwarze Ränder. Das Fenster kann immer im Vordergrund bleiben, drei feste Größen und Vollbild gibt es auch.
+- **Stabil:** Bricht die Verbindung zu tvheadend ab, verbindet sich die App von selbst neu. Der Puffer bleibt dabei erhalten.
+- **Bild und Ton:** Die Wiedergabe läuft über VLCKit. Damit klappen alle üblichen Sat-, Kabel- und DVB-T-Formate, auch MPEG-2 (SD), H.264 (HD) und Dolby-Ton.
+
+## Voraussetzungen
+
+- macOS 13 (Ventura) oder neuer
+- Xcode oder die Xcode-Kommandozeilentools: `xcode-select --install`
+- ein tvheadend-Server im Netz, Web-Port 9981
+
+## Bauen
+
+Repository herunterladen (oder als ZIP entpacken) und im Terminal bauen:
+
+```bash
+git clone https://github.com/pr0xyzer/flimmerkiste.git
+cd flimmerkiste
+./bauen.sh
+```
+
+Beim ersten Mal lädt das Skript VLCKit herunter, etwa 85 MB. Es landet im Ordner `Frameworks` und wird danach wiederverwendet. Die fertige App liegt unter `/Programme/Flimmerkiste.app` und startet von selbst.
+
+Nach Änderungen an `main.swift` reicht ein erneutes `./bauen.sh`. Den Ordner `Frameworks` dabei nicht löschen, sonst lädt das Skript VLCKit noch einmal herunter.
+
+## Erster Start
+
+1. Die App fragt nach dem **tvheadend-Server**:
+   - **Adresse:** IP oder Name, z. B. `192.168.178.20` oder `tvserver.fritz.box`. Ohne Port wird 9981 verwendet.
+   - **Benutzer und Passwort:** nur nötig, wenn tvheadend eine Anmeldung verlangt. Das Passwort wird im Schlüsselbund gespeichert.
+2. Die Frage nach dem **Zugriff auf das lokale Netzwerk** bitte erlauben, sonst bleibt das Bild schwarz.
+3. Die ersten vier Sender des Servers werden automatisch zu Favoriten.
+
+Die Einstellungen lassen sich jederzeit mit **⌘,** ändern. Bei einem anderen Server werden die Favoriten neu gesetzt.
+
+## Favoriten einrichten
+
+- **⌘E** oder **Rechtsklick auf die Senderleiste → Favoriten bearbeiten …**: Hier wählst du für jeden der 6 Plätze einen Sender oder „— leer —“. Optional gibst du einen Kurznamen ein, z. B. „ARD“ statt „Das Erste HD“. Leere Plätze werden nicht angezeigt.
+- **Zurücksetzen** stellt wieder die ersten vier Sender des Servers ein.
+- **⌘D** fügt den gerade laufenden Sender hinten an.
+- Über das Sender-Menü oder per Rechtsklick lässt sich der aktuelle Sender aus den Favoriten entfernen.
+
+## Timeshift
+
+Unten links zeigt die Infoleiste **● LIVE** in Rot. Bist du zeitversetzt, steht dort der Rückstand, z. B. **⏸ −2:15** (angehalten), **↺ −2:15** (zeitversetzt) oder **⏩ −2:15** (holt auf). Ein Klick darauf springt zurück zu live. Fährst du mit der Maus darüber, siehst du, wie viele Minuten schon im Puffer sind.
+
+- Der Puffer beginnt bei jedem Senderwechsel neu. Direkt nach dem Umschalten kann man also noch nicht weit zurück.
+- Er liegt in einem temporären Ordner und braucht bei HD-Sendern bis zu etwa 2–3 GB. Beim Beenden der App wird er gelöscht.
+- Beim Springen kann das Bild einen Moment kurz klötzeln, bis das nächste vollständige Bild kommt.
+
+## Tastenkürzel
+
+**Sender**
+
+| Taste | Funktion |
+|---|---|
+| ⌥⌘1 – ⌥⌘6 | Favorit 1 – 6 |
+| ⌘↓ / ⌘↑ | nächster / voriger Sender (Favoriten, dann „Weitere“) |
+| ⌘E | Favoriten bearbeiten |
+| ⌘D | aktuellen Sender zu Favoriten |
+
+**Wiedergabe**
+
+| Taste | Funktion |
+|---|---|
+| Leertaste | Pause / weiter |
+| ← / → | 10 s zurück / vor |
+| ⇧← / ⇧→ | 1 min zurück / vor |
+| ⌘J | aufholen (1,5×) |
+| ⌘L | zurück zu live |
+| ⌘R | neu verbinden |
+
+**Ton**
+
+| Taste | Funktion |
+|---|---|
+| ⌥⌘↑ / ⌥⌘↓ | lauter / leiser |
+| ⌥⌘M | Ton aus / an |
+
+**Ansicht**
+
+| Taste | Funktion |
+|---|---|
+| ⌘T | immer im Vordergrund |
+| ⌥⌘T | Senderleiste oben ein / aus |
+| ⌥⌘I | Infoleiste unten ein / aus |
+| ⌘1 / ⌘2 / ⌘3 | Fenstergröße klein (480 px) / mittel (800 px) / groß (1280 px) |
+| ⌃⌘F | Vollbild |
+| ⌘, | Server einstellen |
+
+## Wenn etwas nicht klappt
+
+- **Bild bleibt schwarz:** In *Systemeinstellungen → Datenschutz & Sicherheit → Lokales Netzwerk* muss die Flimmerkiste erlaubt sein. Prüfe außerdem mit **⌘,**, ob die Serveradresse stimmt.
+- **„Keine Sender gefunden“:** Adresse, Port oder Zugangsdaten stimmen nicht. Zum Testen `http://SERVER:9981/playlist/channels.m3u` im Browser öffnen, dort muss eine Senderliste erscheinen.
+- **Keine Programminfo unten:** Der verwendete tvheadend-Benutzer darf das EPG nicht lesen. In tvheadend unter *Konfiguration → Benutzer → Zugriffseinträge* den Zugriff auf die Weboberfläche bzw. das EPG erlauben.
+- **Frage nach dem Schlüsselbund nach dem Bauen:** Das ist normal, weil die App bei jedem Bauen neu signiert wird. Einfach „Immer erlauben“ wählen.
+- **Im Vollbild schmale Ränder:** Viele Mac-Bildschirme haben 16:10 statt 16:9.
+- **Altes Icon im Dock:** alte App aus dem Dock entfernen und die Flimmerkiste aus den Programmen neu hineinziehen.
+
+## Dateien
+
+| Datei | Inhalt |
+|---|---|
+| `main.swift` | die komplette App |
+| `bauen.sh` | Bauskript (lädt VLCKit, kompiliert, erstellt das Icon, installiert die App) |
+| `Info.plist` | App-Name, Version, Netzwerk-Berechtigungen |
+| `bruecke.h` | Verbindung zwischen Swift und VLCKit |
+| `icon.png` | App-Icon (1024 × 1024) |
+| `.gitignore` | hält `Frameworks/` und die gebaute App aus dem Repository heraus |
+| `LICENSE` | Lizenz (CC BY-NC 4.0: Namensnennung, nicht kommerziell) |
+
+## Über
+
+Version, Serververbindung und Anzahl der Sender stehen unter **Flimmerkiste → Über Flimmerkiste**.
+
+## Lizenzen
+
+- **Flimmerkiste** © 2026 Mara steht unter [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.de) (siehe `LICENSE`). Du darfst den Code kopieren, verändern und weitergeben, solange du Mara als Urheberin nennst und ihn nicht kommerziell nutzt.
+- Wiedergabe mit [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1). VLCKit ist nicht im Repository enthalten, `bauen.sh` lädt es direkt von VideoLAN.
+- Sender und EPG kommen von [tvheadend](https://tvheadend.org).
