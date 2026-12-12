@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.5
+
+- Neu: **Französisch, Niederländisch, Italienisch, Spanisch und Polnisch** – die App richtet sich nach der Sprache des Macs
+- Die Übersetzungen liegen jetzt als eigene Dateien im Ordner `Sprachen` (eine JSON-Datei pro Sprache) und lassen sich ohne Programmierkenntnisse verbessern oder ergänzen
+
+> **Hinweis zu den Übersetzungen:** Alle Sprachen außer Deutsch wurden mit KI übersetzt. Verbesserungen von Muttersprachlerinnen und Muttersprachlern sind sehr willkommen – gern als Issue oder Pull Request auf GitHub. Fehlt ein Text in einer Sprache, zeigt die App ihn auf Englisch.
+
 ## 1.3
 
 - Neu: **Englisch** – die App richtet sich nach der Sprache des Macs, dazu eine englische README

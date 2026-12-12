@@ -69,160 +69,33 @@ struct Sender {
     static let leer = Sender(id: "", name: "", tvhName: "", kanalID: "", taste: "")
 }
 
-// MARK: - Sprache: Deutsch auf deutschen Macs, sonst Englisch
-let englisch = !(Locale.preferredLanguages.first ?? "de").lowercased().hasPrefix("de")
-let gebietsschema = Locale(identifier: englisch ? "en_GB" : "de_DE")
-func L(_ text: String) -> String { englisch ? (englischeTexte[text] ?? text) : text }
+// MARK: - Sprache
+// Deutsch ist im Code eingebaut. Alle anderen Sprachen liegen als JSON-Dateien im Ordner „Sprachen“
+// (Schlüssel = deutscher Text, Wert = Übersetzung). Fehlt ein Text, wird Englisch genommen, sonst Deutsch.
+let verfuegbareSprachen = ["de", "en", "fr", "nl", "it", "es", "pl"]
+let sprache: String = {
+    for l in Locale.preferredLanguages {
+        let code = String(l.prefix(2)).lowercased()
+        if verfuegbareSprachen.contains(code) { return code }
+    }
+    return "en"
+}()
+let englisch = sprache != "de"            // für Datumsformate: alles außer Deutsch
+let gebietsschema = Locale(identifier: sprache)
+func ladeSprache(_ code: String) -> [String: String] {
+    guard code != "de",
+          let url = Bundle.main.url(forResource: code, withExtension: "json", subdirectory: "Sprachen"),
+          let daten = try? Data(contentsOf: url),
+          let d = try? JSONSerialization.jsonObject(with: daten) as? [String: String] else { return [:] }
+    return d
+}
+let uebersetzung = ladeSprache(sprache)
+let ersatzEnglisch: [String: String] = sprache == "de" || sprache == "en" ? [:] : ladeSprache("en")
+func L(_ text: String) -> String {
+    guard sprache != "de" else { return text }
+    return uebersetzung[text] ?? ersatzEnglisch[text] ?? text
+}
 func LF(_ format: String, _ werte: CVarArg...) -> String { String(format: L(format), locale: gebietsschema, arguments: werte) }
-let englischeTexte: [String: String] = [
-    " (Antwort: %@)": " (response: %@)",
-    " (LGPL 2.1) · Sender und EPG von ": " (LGPL 2.1) · Channels and EPG from ",
-    " AUFNAHME": " RECORDING",
-    " Uhr": "",
-    " – Aufnahme": " – Recording",
-    "%ld Aufnahmen": "%ld recordings",
-    "%ld Sendungen": "%ld programmes",
-    "1 Aufnahme": "1 recording",
-    "1 min vor  (⇧→)": "Forward 1 min  (⇧→)",
-    "1 min zurück  (⇧←)": "Back 1 min  (⇧←)",
-    "10 s vor  (→)": "Forward 10 s  (→)",
-    "10 s zurück  (←)": "Back 10 s  (←)",
-    "Abbrechen": "Cancel",
-    "Abspielen": "Play",
-    "Adresse deines tvheadend-Servers, z. B. 192.168.178.20 oder tvserver.fritz.box. Ohne Port wird 9981 verwendet. Benutzer und Passwort nur, falls dein tvheadend eine Anmeldung verlangt.": "Address of your tvheadend server, e.g. 192.168.178.20 or tvserver.local. Port 9981 is used if none is given. Username and password only if your tvheadend requires a login.",
-    "Adresse:": "Address:",
-    "Aktuellen Sender aus Favoriten entfernen": "Remove current channel from favourites",
-    "Aktuellen Sender entfernen": "Remove current channel",
-    "Aktuellen Sender hinzufügen": "Add current channel",
-    "Aktuellen Sender zu Favoriten": "Add current channel to favourites",
-    "Alles auswählen": "Select all",
-    "Ansicht": "View",
-    "Aufholen (1,5×)": "Catch up (1.5×)",
-    "Aufnahme beenden": "Stop recording",
-    "Aufnahme beenden?": "Stop recording?",
-    "Aufnahme endgültig löschen?": "Delete recording permanently?",
-    "Aufnahme geplant: %@": "Recording scheduled: %@",
-    "Aufnahme löschen": "Delete recording",
-    "Aufnahmen": "Recordings",
-    "Aufnahmen durchsuchen": "Search recordings",
-    "Aufnahmen konnten nicht geladen werden.": "Could not load recordings.",
-    "Aufnahmen …": "Recordings …",
-    "Aufnehmen": "Record",
-    "Ausschneiden": "Cut",
-    "Bearbeiten": "Edit",
-    "Beenden": "Stop",
-    "Benutzer:": "Username:",
-    "Das hat nicht geklappt – fehlt dem tvheadend-Benutzer das Aufnahme-Recht?": "That didn't work – does the tvheadend user lack recording rights?",
-    "Datum": "Date",
-    "Dauer": "Length",
-    "Diese Version überspringen": "Skip this version",
-    "Du hast Version %@.": "You have version %@.",
-    "Du hast die neueste Version %@.": "You have the latest version %@.",
-    "Einfügen": "Paste",
-    "Einschalten": "Watch",
-    "Favoriten": "Favourites",
-    "Favoriten bearbeiten …": "Edit favourites …",
-    "Fenster": "Window",
-    "Fertig": "Finished",
-    "Flimmerkiste %@ ist da": "Flimmerkiste %@ is available",
-    "Flimmerkiste ausblenden": "Hide Flimmerkiste",
-    "Flimmerkiste beenden": "Quit Flimmerkiste",
-    "Flimmerkiste ist aktuell": "Flimmerkiste is up to date",
-    "Gelöscht: %@": "Deleted: %@",
-    "Geplant": "Scheduled",
-    "Geplante Aufnahme löschen?": "Delete scheduled recording?",
-    "GitHub ist gerade nicht erreichbar. Versuch es später noch einmal.": "GitHub can't be reached right now. Please try again later.",
-    "Groß (1280 px)": "Large (1280 px)",
-    "Herunterladen": "Download",
-    "Heute": "Today",
-    "Immer im Vordergrund": "Always on top",
-    "Immer im Vordergrund: an (⌘T)": "Always on top: on (⌘T)",
-    "Immer im Vordergrund: aus (⌘T)": "Always on top: off (⌘T)",
-    "Infoleiste unten": "Info bar",
-    "Kein Zugriff – der tvheadend-Benutzer braucht das Recht für Aufnahmen (DVR).": "No access – the tvheadend user needs recording (DVR) rights.",
-    "Kein tvheadend-Server eingestellt – ⌘, drücken": "No tvheadend server set – press ⌘,",
-    "Keine Sender gefunden": "No channels found",
-    "Keine Sendungen für diesen Tag im EPG.": "No programmes for this day in the EPG.",
-    "Keine Verbindung zu tvheadend": "No connection to tvheadend",
-    "Klein (480 px)": "Small (480 px)",
-    "Kopieren": "Copy",
-    "Lade Aufnahmen …": "Loading recordings …",
-    "Lade Programm …": "Loading guide …",
-    "Lauter": "Louder",
-    "Lautstärke (⌥⌘↑ / ⌥⌘↓)": "Volume (⌥⌘↑ / ⌥⌘↓)",
-    "Leiser": "Quieter",
-    "Live-TV vom eigenen tvheadend-Server – mit Favoriten, Programminfo und 30 Minuten Timeshift.\n": "Live TV from your own tvheadend server – with favourites, programme info and 30 minutes of timeshift.\n",
-    "Löschen": "Delete",
-    "Löschen hat nicht geklappt – fehlt das Aufnahme-Recht?": "Deleting failed – missing recording rights?",
-    "Löschen …": "Delete …",
-    "Minimieren": "Minimise",
-    "Mittel (800 px)": "Medium (800 px)",
-    "Morgen": "Tomorrow",
-    "Nach Updates suchen …": "Check for updates …",
-    "Name in der Leiste": "Name in the bar",
-    "Neu verbinden": "Reconnect",
-    "Nächster Sender": "Next channel",
-    "Passwort:": "Password:",
-    "Pause": "Pause",
-    "Pause  (Leertaste)": "Pause  (Space)",
-    "Pause (Leertaste)": "Pause (Space)",
-    "Programm": "Guide",
-    "Programm konnte nicht geladen werden.": "Could not load the guide.",
-    "Programm …": "Guide …",
-    "Schließen": "Close",
-    "Sender": "Channels",
-    "Sender: %ld  ·  Favoriten: %ld\n": "Channels: %ld  ·  Favourites: %ld\n",
-    "Senderleiste ein/aus": "Show/hide channel bar",
-    "Sendung": "Programme",
-    "Serie aufnehmen": "Record series",
-    "Serie aufnehmen?": "Record series?",
-    "Serienaufnahme angelegt: %@": "Series recording created: %@",
-    "Server einstellen …": "Server settings …",
-    "Speichern": "Save",
-    "Später": "Later",
-    "Suche nach Updates …": "Checking for updates …",
-    "Titel": "Title",
-    "Ton": "Sound",
-    "Ton aus": "Mute",
-    "Ton aus/an (⌥⌘M)": "Mute/unmute (⌥⌘M)",
-    "Unter %@ wurden keine Sender gefunden. Bitte Adresse, Port und Zugangsdaten prüfen.": "No channels found at %@. Please check address, port and login.",
-    "Update-Prüfung nicht möglich": "Update check not possible",
-    "Verbinde mit %@ …": "Connecting to %@ …",
-    "Verbinden": "Connect",
-    "Vollbild": "Full screen",
-    "Voriger Sender": "Previous channel",
-    "Weiter": "Resume",
-    "Weiter  (Leertaste)": "Resume  (Space)",
-    "Weiter (Leertaste)": "Resume (Space)",
-    "Weitere": "More",
-    "Weitere Sender": "More channels",
-    "Wiedergabe": "Playback",
-    "Wiedergabe mit ": "Playback with ",
-    "Wähle bis zu %ld Sender für die Leiste oben. Der Name ist optional (z. B. „ARD“ statt „Das Erste HD“). Kürzel: ⌥⌘1 bis ⌥⌘%ld.": "Choose up to %ld channels for the top bar. The name is optional (e.g. “BBC One” instead of “BBC One HD”). Shortcuts: ⌥⌘1 to ⌥⌘%ld.",
-    "Zeit": "Time",
-    "Zurück zu live": "Back to live",
-    "Zurück zu live (⌘L) – Puffer: %ld min": "Back to live (⌘L) – buffer: %ld min",
-    "Zurück zum Live-Fernsehen (⌘L)": "Back to live TV (⌘L)",
-    "Zurücksetzen": "Reset",
-    "danach: ": "next: ",
-    "läuft": "on now",
-    "nicht eingestellt": "not set",
-    "noch %ld min": "%ld min left",
-    "optional": "optional",
-    "tvheadend hat keine Aufnahme angelegt": "tvheadend did not create a recording",
-    "tvheadend nimmt ab jetzt jede Folge von „%@“ auf diesem Sender auf. Verwalten lässt sich das in der tvheadend-Weboberfläche unter Videorekorder → Zeitgesteuerte Aufnahmen.": "From now on tvheadend records every episode of “%@” on this channel. You can manage this in the tvheadend web interface under Digital Video Recorder → Autorecs.",
-    "Über Flimmerkiste": "About Flimmerkiste",
-    "— leer —": "— empty —",
-    "„%@“ wird auf dem tvheadend-Server gelöscht. Das lässt sich nicht rückgängig machen.": "“%@” will be deleted on the tvheadend server. This cannot be undone.",
-    "„%@“ wird jetzt gestoppt. Was bisher aufgenommen wurde, bleibt erhalten.": "“%@” will be stopped now. What has been recorded so far is kept.",
-    "„%@“ wird nicht aufgenommen.": "“%@” will not be recorded.",
-    "● geplant": "● scheduled",
-    "● nimmt auf": "● recording",
-    "⚠︎ Aufnahme lässt sich nicht abspielen": "⚠︎ Recording cannot be played",
-    "✓ aufgen.": "✓ recorded",
-    "Aufnahme gelöscht": "Recording deleted",
-    "Aufnahme beendet": "Recording stopped"
-]
 
 // Favoriten oben: beim ersten Start die ersten vier Sender des Servers,
 // danach änderbar über „Sender → Favoriten bearbeiten …“
@@ -1805,7 +1678,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
     func pruefeUpdate(stumm: Bool) {
         // "https://github.com/NAME/REPO" → "NAME/REPO"
         let repo = githubURL.replacingOccurrences(of: "https://github.com/", with: "")
-        guard !repo.contains("DEIN-NAME"),
+        guard !repo.contains("pr0xyzer"),
               let url = URL(string: "https://api.github.com/repos/\(repo)/releases/latest") else {
             NSLog("Update: keine gültige GitHub-Adresse (%@)", githubURL); return
         }

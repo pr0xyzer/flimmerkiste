@@ -8,7 +8,7 @@
 
 <p align="center"><img src="screenshot.png" width="720" alt="Flimmerkiste with channel bar, info bar and timeshift"></p>
 
-*Flimmerkiste* is German for “flicker box”, an old nickname for the TV set. The app follows your Mac's language: German on German Macs, English everywhere else.
+*Flimmerkiste* is German for “flicker box”, an old nickname for the TV set. The app follows your Mac's language: German, English, French, Dutch, Italian, Spanish or Polish – English for everything else.
 
 ## Features
 
@@ -102,6 +102,22 @@ At the bottom left, the info bar shows **● LIVE** in red. When you are behind 
 - It lives in a temporary folder and needs up to about 2–3 GB for HD channels. It is deleted when you quit the app.
 - When jumping, the picture may break up briefly until the next full frame arrives.
 
+## Languages and translations
+
+All texts live in the `Sprachen` folder (German for “languages”), one file per language (`en.json`, `fr.json` …). The German original is on the left, the translation on the right:
+
+```json
+"Aufnehmen": "Record",
+```
+
+**All languages except German were translated with AI.** Improvements are very welcome: just edit the file on GitHub and open a pull request, or open an issue. To add a new language, copy `en.json`, name it after the language code (e.g. `sv.json` for Swedish), translate the right-hand side and add the code to `verfuegbareSprachen` in `main.swift`. Missing texts fall back to English.
+
+To try a language without changing your Mac's language:
+
+```bash
+defaults write io.github.flimmerkiste AppleLanguages '(fr)'   # undo: defaults delete io.github.flimmerkiste AppleLanguages
+```
+
 ## Keyboard shortcuts
 
 **Channels**
@@ -158,10 +174,11 @@ At the bottom left, the info bar shows **● LIVE** in red. When you are behind 
 
 | File | Contents |
 |---|---|
-| `main.swift` | the whole app, including the English translations |
+| `main.swift` | the whole app |
 | `bauen.sh` | build script (downloads VLCKit, compiles, creates the icon, installs the app) |
 | `Info.plist` | app name, version, network permissions |
-| `de.lproj`, `en.lproj` | German and English texts for macOS (permission prompt, system menus) |
+| `Sprachen/` | the app's translations, one JSON file per language |
+| `*.lproj` | texts for macOS itself per language (permission prompt, system menus) |
 | `bruecke.h` | bridge between Swift and VLCKit |
 | `CHANGELOG.md` | changes per version (German) |
 | `icon.png` | app icon (1024 × 1024) |

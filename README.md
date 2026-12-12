@@ -20,7 +20,7 @@
 - **Programm (EPG):** Das Programm der nächsten 7 Tage für jeden Sender, mit Beschreibung. Sendungen und ganze Serien lassen sich direkt aufnehmen.
 - **Aufnahmen:** Fertige und geplante Aufnahmen aus tvheadend durchsuchen, abspielen und löschen, mit Pause, Spulen und 1,5-facher Geschwindigkeit.
 - **Updates:** Einmal am Tag schaut die App still nach, ob es auf GitHub eine neue Version gibt, und meldet sich nur dann. Von Hand geht das über *Flimmerkiste → Nach Updates suchen …*
-- **Deutsch und Englisch:** Die App richtet sich nach der Sprache des Macs, auf deutschen Macs Deutsch, sonst Englisch.
+- **Sieben Sprachen:** Deutsch, Englisch, Französisch, Niederländisch, Italienisch, Spanisch und Polnisch. Die App richtet sich nach der Sprache des Macs, für alle anderen Sprachen nimmt sie Englisch.
 - **Bild und Ton:** Die Wiedergabe läuft über VLCKit. Damit klappen alle üblichen Sat-, Kabel- und DVB-T-Formate, auch MPEG-2 (SD), H.264 (HD) und Dolby-Ton.
 
 ## Fertige App herunterladen
@@ -101,6 +101,22 @@ Unten links zeigt die Infoleiste **● LIVE** in Rot. Bist du zeitversetzt, steh
 - Er liegt in einem temporären Ordner und braucht bei HD-Sendern bis zu etwa 2–3 GB. Beim Beenden der App wird er gelöscht.
 - Beim Springen kann das Bild einen Moment kurz klötzeln, bis das nächste vollständige Bild kommt.
 
+## Sprachen und Übersetzungen
+
+Die Texte stehen im Ordner `Sprachen`, eine Datei pro Sprache (`en.json`, `fr.json` …). Links steht jeweils der deutsche Text, rechts die Übersetzung:
+
+```json
+"Aufnehmen": "Enregistrer",
+```
+
+**Alle Sprachen außer Deutsch sind mit KI übersetzt.** Verbesserungen sind sehr willkommen: Einfach die Datei auf GitHub bearbeiten und als Pull Request einreichen oder ein Issue öffnen. Für eine neue Sprache kopierst du `en.json`, benennst sie nach dem Sprachkürzel (z. B. `sv.json` für Schwedisch), übersetzt die rechte Seite und trägst das Kürzel in `main.swift` bei `verfuegbareSprachen` ein. Fehlt ein Text, zeigt die App ihn auf Englisch.
+
+Zum Testen einer Sprache, ohne die Mac-Sprache umzustellen:
+
+```bash
+defaults write io.github.flimmerkiste AppleLanguages '(fr)'   # zurück: defaults delete io.github.flimmerkiste AppleLanguages
+```
+
 ## Tastenkürzel
 
 **Sender**
@@ -157,10 +173,11 @@ Unten links zeigt die Infoleiste **● LIVE** in Rot. Bist du zeitversetzt, steh
 
 | Datei | Inhalt |
 |---|---|
-| `main.swift` | die komplette App, inklusive der englischen Übersetzungen |
+| `main.swift` | die komplette App |
 | `bauen.sh` | Bauskript (lädt VLCKit, kompiliert, erstellt das Icon, installiert die App) |
 | `Info.plist` | App-Name, Version, Netzwerk-Berechtigungen |
-| `de.lproj`, `en.lproj` | deutsche und englische Texte für macOS (Netzwerk-Hinweis, System-Menüs) |
+| `Sprachen/` | Übersetzungen der App, eine JSON-Datei pro Sprache |
+| `*.lproj` | Texte für macOS selbst je Sprache (Netzwerk-Hinweis, System-Menüs) |
 | `README.en.md` | diese Seite auf Englisch |
 | `bruecke.h` | Verbindung zwischen Swift und VLCKit |
 | `CHANGELOG.md` | Änderungen je Version |
