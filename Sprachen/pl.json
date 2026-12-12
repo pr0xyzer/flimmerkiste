@@ -1,5 +1,4 @@
 {
-  "_hinweis": "Tłumaczenie automatyczne (AI). Poprawki mile widziane: https://github.com/pr0xyzer/flimmerkiste",
   " (Antwort: %@)": " (odpowiedź: %@)",
   " (LGPL 2.1) · Sender und EPG von ": " (LGPL 2.1) · Kanały i EPG z ",
   " AUFNAHME": " NAGRANIE",
@@ -76,6 +75,7 @@
   "Flimmerkiste ausblenden": "Ukryj Flimmerkiste",
   "Flimmerkiste beenden": "Zakończ Flimmerkiste",
   "Flimmerkiste ist aktuell": "Flimmerkiste jest aktualna",
+  "Flimmerkiste unterstützen …": "Wesprzyj Flimmerkiste …",
   "Fortgesetzt bei %@": "Wznowiono od %@",
   "Gelöscht: %@": "Usunięto: %@",
   "Geplant": "Zaplanowane",
@@ -163,6 +163,7 @@
   "Zurück zu live (⌘L) – Puffer: %ld min": "Wróć na żywo (⌘L) – bufor: %ld min",
   "Zurück zum Live-Fernsehen (⌘L)": "Wróć do telewizji na żywo (⌘L)",
   "Zurücksetzen": "Przywróć",
+  "_hinweis": "Tłumaczenie automatyczne (AI). Poprawki mile widziane: https://github.com/pr0xyzer/flimmerkiste",
   "danach: ": "następnie: ",
   "läuft": "teraz",
   "nicht eingestellt": "nie ustawiono",
@@ -177,6 +178,7 @@
   "„%@“ wird nicht aufgenommen.": "„%@” nie zostanie nagrane.",
   "● geplant": "● zaplanowane",
   "● nimmt auf": "● nagrywa",
+  "♥ Mit PayPal unterstützen": "♥ Wesprzyj przez PayPal",
   "⚠︎ Aufnahme lässt sich nicht abspielen": "⚠︎ Nie można odtworzyć nagrania",
   "✓ aufgen.": "✓ nagrane",
   "🔔 Erinnerung": "🔔 przypomnienie"

@@ -1,5 +1,4 @@
 {
-  "_hinweis": "Machine translation (AI). Corrections welcome: https://github.com/pr0xyzer/flimmerkiste",
   " (Antwort: %@)": " (response: %@)",
   " (LGPL 2.1) · Sender und EPG von ": " (LGPL 2.1) · Channels and EPG from ",
   " AUFNAHME": " RECORDING",
@@ -76,6 +75,7 @@
   "Flimmerkiste ausblenden": "Hide Flimmerkiste",
   "Flimmerkiste beenden": "Quit Flimmerkiste",
   "Flimmerkiste ist aktuell": "Flimmerkiste is up to date",
+  "Flimmerkiste unterstützen …": "Support Flimmerkiste …",
   "Fortgesetzt bei %@": "Resumed at %@",
   "Gelöscht: %@": "Deleted: %@",
   "Geplant": "Scheduled",
@@ -163,6 +163,7 @@
   "Zurück zu live (⌘L) – Puffer: %ld min": "Back to live (⌘L) – buffer: %ld min",
   "Zurück zum Live-Fernsehen (⌘L)": "Back to live TV (⌘L)",
   "Zurücksetzen": "Reset",
+  "_hinweis": "Machine translation (AI). Corrections welcome: https://github.com/pr0xyzer/flimmerkiste",
   "danach: ": "next: ",
   "läuft": "on now",
   "nicht eingestellt": "not set",
@@ -177,6 +178,7 @@
   "„%@“ wird nicht aufgenommen.": "“%@” will not be recorded.",
   "● geplant": "● scheduled",
   "● nimmt auf": "● recording",
+  "♥ Mit PayPal unterstützen": "♥ Support with PayPal",
   "⚠︎ Aufnahme lässt sich nicht abspielen": "⚠︎ Recording cannot be played",
   "✓ aufgen.": "✓ recorded",
   "🔔 Erinnerung": "🔔 reminder"

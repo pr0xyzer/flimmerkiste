@@ -46,6 +46,10 @@ Para grabar, el usuario de tvheadend necesita el permiso «Grabador de vídeo �
 
 Los textos están en `Sprachen/es.json`: a la izquierda el original en alemán, a la derecha el español. Corrige la parte derecha y envía una pull request.
 
+## Apoyar
+
+Flimmerkiste es gratuito. Si te gusta, me alegrará un café vía [PayPal](https://paypal.me/svenschaefer1979).
+
 ## Licencia
 
 Flimmerkiste © 2026 Mara ([mail@mara-schaefer.com](mailto:mail@mara-schaefer.com)) – [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.es): puedes usarla, modificarla y compartirla citando a la autora, pero no con fines comerciales. Reproducción con [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1).

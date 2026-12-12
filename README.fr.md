@@ -46,6 +46,10 @@ Pour enregistrer, l'utilisateur tvheadend a besoin du droit « Enregistreur vid�
 
 Les textes se trouvent dans `Sprachen/fr.json` : à gauche l'original allemand, à droite le français. Corrige simplement la partie droite et propose une pull request.
 
+## Soutenir
+
+Flimmerkiste est gratuit. S'il vous plaît, un café via [PayPal](https://paypal.me/svenschaefer1979) me fera plaisir.
+
 ## Licence
 
 Flimmerkiste © 2026 Mara ([mail@mara-schaefer.com](mailto:mail@mara-schaefer.com)) – [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.fr) : utilisation, modification et partage autorisés en citant l'autrice, sans usage commercial. Lecture avec [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1).

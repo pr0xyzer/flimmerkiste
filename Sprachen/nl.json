@@ -1,5 +1,4 @@
 {
-  "_hinweis": "Automatisch vertaald (AI). Verbeteringen welkom: https://github.com/pr0xyzer/flimmerkiste",
   " (Antwort: %@)": " (antwoord: %@)",
   " (LGPL 2.1) · Sender und EPG von ": " (LGPL 2.1) · Zenders en EPG van ",
   " AUFNAHME": " OPNAME",
@@ -76,6 +75,7 @@
   "Flimmerkiste ausblenden": "Verberg Flimmerkiste",
   "Flimmerkiste beenden": "Stop Flimmerkiste",
   "Flimmerkiste ist aktuell": "Flimmerkiste is up-to-date",
+  "Flimmerkiste unterstützen …": "Flimmerkiste steunen …",
   "Fortgesetzt bei %@": "Hervat bij %@",
   "Gelöscht: %@": "Verwijderd: %@",
   "Geplant": "Gepland",
@@ -163,6 +163,7 @@
   "Zurück zu live (⌘L) – Puffer: %ld min": "Terug naar live (⌘L) – buffer: %ld min",
   "Zurück zum Live-Fernsehen (⌘L)": "Terug naar live-tv (⌘L)",
   "Zurücksetzen": "Herstellen",
+  "_hinweis": "Automatisch vertaald (AI). Verbeteringen welkom: https://github.com/pr0xyzer/flimmerkiste",
   "danach: ": "daarna: ",
   "läuft": "nu",
   "nicht eingestellt": "niet ingesteld",
@@ -177,6 +178,7 @@
   "„%@“ wird nicht aufgenommen.": "„%@” wordt niet opgenomen.",
   "● geplant": "● gepland",
   "● nimmt auf": "● neemt op",
+  "♥ Mit PayPal unterstützen": "♥ Steunen via PayPal",
   "⚠︎ Aufnahme lässt sich nicht abspielen": "⚠︎ Opname kan niet worden afgespeeld",
   "✓ aufgen.": "✓ opgenomen",
   "🔔 Erinnerung": "🔔 herinnering"

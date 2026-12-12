@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.7
+
+- Neu: **Flimmerkiste unterstützen** – Spendenlink per PayPal im App-Menü und im Fenster *Über Flimmerkiste*
+
 ## 1.6
 
 - Neu: **Tonspur und Untertitel** wählen – über das Sprechblasen-Symbol unten rechts oder im Menü *Ton*

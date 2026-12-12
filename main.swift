@@ -122,6 +122,7 @@ func kurzname(_ n: String) -> String {
 // Für „Über Flimmerkiste“ – nach dem Hochladen die echte Adresse eintragen
 let githubURL = "https://github.com/pr0xyzer/flimmerkiste"
 let autorMail = "mail@mara-schaefer.com"
+let spendenURL = "https://paypal.me/svenschaefer1979"
 
 extension NSToolbarItem.Identifier {
     static let senderWahl = NSToolbarItem.Identifier("senderWahl")
@@ -2310,6 +2311,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
     @objc func serverEinstellen() { serverDialog(hinweis: nil) }
 
     // MARK: Update-Prüfung über GitHub-Releases
+    @objc func unterstuetzen() { if let u = URL(string: spendenURL) { NSWorkspace.shared.open(u) } }
     @objc func updatesSuchen() { NSLog("Update: Menü ausgelöst"); pruefeUpdate(stumm: false) }
     func pruefeUpdate(stumm: Bool) {
         // "https://github.com/NAME/REPO" → "NAME/REPO"
@@ -2426,6 +2428,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         t.append(link(githubURL.replacingOccurrences(of: "https://", with: ""), githubURL))
         t.append(NSAttributedString(string: "\n", attributes: normal))
         t.append(link(autorMail, "mailto:\(autorMail)"))
+        t.append(NSAttributedString(string: "\n", attributes: normal))
+        t.append(link(L("♥ Mit PayPal unterstützen"), spendenURL))
         t.append(NSAttributedString(string: "\n\nServer: \(server.isEmpty ? L("nicht eingestellt") : server)\n", attributes: grau))
         t.append(NSAttributedString(string: LF("Sender: %ld  ·  Favoriten: %ld\n", kanaele.count, favoriten.count), attributes: grau))
         t.append(NSAttributedString(string: L("Wiedergabe mit "), attributes: grau))
@@ -2521,6 +2525,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: L("Über Flimmerkiste"), action: #selector(ueber), keyEquivalent: "")
         appMenu.addItem(withTitle: L("Nach Updates suchen …"), action: #selector(updatesSuchen), keyEquivalent: "")
+        appMenu.addItem(withTitle: L("Flimmerkiste unterstützen …"), action: #selector(unterstuetzen), keyEquivalent: "")
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: L("Server einstellen …"), action: #selector(serverEinstellen), keyEquivalent: ",")
         appMenu.addItem(.separator())

@@ -200,6 +200,10 @@ defaults write io.github.flimmerkiste AppleLanguages '(fr)'   # zurück: default
 
 Version, Serververbindung und Anzahl der Sender stehen unter **Flimmerkiste → Über Flimmerkiste**.
 
+## Unterstützen
+
+Die Flimmerkiste ist kostenlos. Wenn sie dir gefällt, freue ich mich über einen Kaffee per [PayPal](https://paypal.me/svenschaefer1979) – auch erreichbar unter **Flimmerkiste → Flimmerkiste unterstützen …**.
+
 ## Lizenzen
 
 - **Flimmerkiste** © 2026 Mara ([mail@mara-schaefer.com](mailto:mail@mara-schaefer.com)) steht unter [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.de) (siehe `LICENSE`). Du darfst den Code kopieren, verändern und weitergeben, solange du Mara als Urheberin nennst und ihn nicht kommerziell nutzt.

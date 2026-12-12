@@ -1,5 +1,4 @@
 {
-  "_hinweis": "Traducción automática (IA). Se agradecen correcciones: https://github.com/pr0xyzer/flimmerkiste",
   " (Antwort: %@)": " (respuesta: %@)",
   " (LGPL 2.1) · Sender und EPG von ": " (LGPL 2.1) · Canales y EPG de ",
   " AUFNAHME": " GRABACIÓN",
@@ -76,6 +75,7 @@
   "Flimmerkiste ausblenden": "Ocultar Flimmerkiste",
   "Flimmerkiste beenden": "Salir de Flimmerkiste",
   "Flimmerkiste ist aktuell": "Flimmerkiste está actualizada",
+  "Flimmerkiste unterstützen …": "Apoyar Flimmerkiste …",
   "Fortgesetzt bei %@": "Reanudado en %@",
   "Gelöscht: %@": "Eliminada: %@",
   "Geplant": "Programadas",
@@ -163,6 +163,7 @@
   "Zurück zu live (⌘L) – Puffer: %ld min": "Volver al directo (⌘L) – búfer: %ld min",
   "Zurück zum Live-Fernsehen (⌘L)": "Volver a la TV en directo (⌘L)",
   "Zurücksetzen": "Restablecer",
+  "_hinweis": "Traducción automática (IA). Se agradecen correcciones: https://github.com/pr0xyzer/flimmerkiste",
   "danach: ": "después: ",
   "läuft": "en emisión",
   "nicht eingestellt": "sin configurar",
@@ -177,6 +178,7 @@
   "„%@“ wird nicht aufgenommen.": "«%@» no se grabará.",
   "● geplant": "● programada",
   "● nimmt auf": "● grabando",
+  "♥ Mit PayPal unterstützen": "♥ Apoyar con PayPal",
   "⚠︎ Aufnahme lässt sich nicht abspielen": "⚠︎ No se puede reproducir la grabación",
   "✓ aufgen.": "✓ grabado",
   "🔔 Erinnerung": "🔔 recordatorio"

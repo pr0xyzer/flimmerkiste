@@ -46,6 +46,10 @@ Om op te nemen heeft de tvheadend-gebruiker het recht „Videorecorder – Basis
 
 De teksten staan in `Sprachen/nl.json`: links het Duitse origineel, rechts het Nederlands. Pas gewoon de rechterkant aan en stuur een pull request.
 
+## Steunen
+
+Flimmerkiste is gratis. Vind je het leuk, dan ben ik blij met een kop koffie via [PayPal](https://paypal.me/svenschaefer1979).
+
 ## Licentie
 
 Flimmerkiste © 2026 Mara ([mail@mara-schaefer.com](mailto:mail@mara-schaefer.com)) – [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.nl): gebruiken, aanpassen en delen mag met naamsvermelding, niet commercieel. Afspelen met [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1).

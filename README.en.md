@@ -201,6 +201,10 @@ defaults write io.github.flimmerkiste AppleLanguages '(fr)'   # undo: defaults d
 
 Version, server connection and number of channels are shown under **Flimmerkiste → About Flimmerkiste**.
 
+## Support
+
+Flimmerkiste is free. If you like it, I'd be happy about a coffee via [PayPal](https://paypal.me/svenschaefer1979) – also under **Flimmerkiste → Support Flimmerkiste …**.
+
 ## Licences
 
 - **Flimmerkiste** © 2026 Mara ([mail@mara-schaefer.com](mailto:mail@mara-schaefer.com)) is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (see `LICENSE`). You may copy, modify and share the code as long as you credit Mara as the author and don't use it commercially.

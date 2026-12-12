@@ -46,6 +46,10 @@ Do nagrywania użytkownik tvheadend potrzebuje uprawnienia „Nagrywarka wideo �
 
 Teksty znajdują się w `Sprachen/pl.json`: po lewej niemiecki oryginał, po prawej polski. Popraw prawą stronę i wyślij pull request.
 
+## Wsparcie
+
+Flimmerkiste jest darmowy. Jeśli ci się podoba, ucieszę się z kawy przez [PayPal](https://paypal.me/svenschaefer1979).
+
 ## Licencja
 
 Flimmerkiste © 2026 Mara ([mail@mara-schaefer.com](mailto:mail@mara-schaefer.com)) – [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.pl): wolno używać, zmieniać i udostępniać z podaniem autorki, ale nie w celach komercyjnych. Odtwarzanie przez [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1).

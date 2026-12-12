@@ -46,6 +46,10 @@ Per registrare, l'utente tvheadend ha bisogno del permesso «Videoregistratore �
 
 I testi si trovano in `Sprachen/it.json`: a sinistra l'originale tedesco, a destra l'italiano. Correggi la parte destra e invia una pull request.
 
+## Sostenere
+
+Flimmerkiste è gratuito. Se ti piace, un caffè via [PayPal](https://paypal.me/svenschaefer1979) mi fa piacere.
+
 ## Licenza
 
 Flimmerkiste © 2026 Mara ([mail@mara-schaefer.com](mailto:mail@mara-schaefer.com)) – [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.it): puoi usarla, modificarla e condividerla citando l'autrice, ma non a scopo commerciale. Riproduzione con [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1).
