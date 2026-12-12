@@ -52,6 +52,7 @@ lipo -create "${TEILE[@]}" -output "$APP/Contents/MacOS/Flimmerkiste"
 rm -f flimmerkiste-arm64 flimmerkiste-x86_64
 cp -R Frameworks/VLCKit.framework "$APP/Contents/Frameworks/"
 cp Info.plist "$APP/Contents/Info.plist"
+cp -R de.lproj en.lproj "$APP/Contents/Resources/"   # Sprachen (macOS-Menüs, Netzwerk-Hinweis)
 echo "Erzeuge App-Symbol …"
 ICONSET="$(mktemp -d)/AppIcon.iconset"
 mkdir -p "$ICONSET"

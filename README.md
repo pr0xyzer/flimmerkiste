@@ -4,6 +4,8 @@
 
 <p align="center">Kleine Mac-App für Live-TV vom eigenen <b>tvheadend</b>-Server – mit Favoriten, Programminfo und 30 Minuten Timeshift.</p>
 
+<p align="center">🇬🇧 <a href="README.en.md">English version</a></p>
+
 <p align="center"><img src="screenshot.png" width="720" alt="Flimmerkiste mit Senderleiste, Infoleiste und Timeshift"></p>
 
 ## Funktionen
@@ -15,8 +17,10 @@
 - **Lautstärke:** Regler unten rechts, bis 150 %. Die Lautstärke bleibt beim Senderwechsel und Neustart erhalten.
 - **Fenster:** Das Bild ist immer 16:9, ohne schwarze Ränder. Das Fenster kann immer im Vordergrund bleiben, drei feste Größen und Vollbild gibt es auch.
 - **Stabil:** Bricht die Verbindung zu tvheadend ab, verbindet sich die App von selbst neu. Der Puffer bleibt dabei erhalten.
-- **Aufnahmen:** Alle fertigen Aufnahmen aus tvheadend durchsuchen und abspielen, mit Pause, Spulen und 1,5-facher Geschwindigkeit.
+- **Programm (EPG):** Das Programm der nächsten 7 Tage für jeden Sender, mit Beschreibung. Sendungen und ganze Serien lassen sich direkt aufnehmen.
+- **Aufnahmen:** Fertige und geplante Aufnahmen aus tvheadend durchsuchen, abspielen und löschen, mit Pause, Spulen und 1,5-facher Geschwindigkeit.
 - **Updates:** Einmal am Tag schaut die App still nach, ob es auf GitHub eine neue Version gibt, und meldet sich nur dann. Von Hand geht das über *Flimmerkiste → Nach Updates suchen …*
+- **Deutsch und Englisch:** Die App richtet sich nach der Sprache des Macs, auf deutschen Macs Deutsch, sonst Englisch.
 - **Bild und Ton:** Die Wiedergabe läuft über VLCKit. Damit klappen alle üblichen Sat-, Kabel- und DVB-T-Formate, auch MPEG-2 (SD), H.264 (HD) und Dolby-Ton.
 
 ## Fertige App herunterladen
@@ -69,13 +73,25 @@ Die Einstellungen lassen sich jederzeit mit **⌘,** ändern. Bei einem anderen 
 - **⌘D** fügt den gerade laufenden Sender hinten an.
 - Über das Sender-Menü oder per Rechtsklick lässt sich der aktuelle Sender aus den Favoriten entfernen.
 
+## Programm
+
+Über *Sender → Programm …* (**⌘⇧P**) oder einen Klick auf den Sendungstitel unten öffnet sich der Programmführer des aktuellen Senders.
+
+- Oben wählst du Sender und Tag (heute bis in 6 Tagen). Die laufende Sendung ist fett gedruckt.
+- Unten stehen Uhrzeit, Dauer und Beschreibung der gewählten Sendung.
+- **Aufnehmen** (⌘R) plant die Sendung in tvheadend ein. Ist sie schon geplant, wird daraus **Aufnahme löschen**, läuft sie gerade, **Aufnahme beenden**.
+- **Serie aufnehmen** legt in tvheadend eine Serienaufnahme an: Jede Folge auf diesem Sender wird aufgenommen.
+- **Einschalten** oder ein Doppelklick schaltet auf den Sender um.
+- In der Liste zeigt **● geplant** bzw. **● nimmt auf**, was aufgenommen wird.
+
 ## Aufnahmen
 
-Über *Sender → Aufnahmen …* (**⌘⇧A**) öffnet sich eine Liste aller fertigen Aufnahmen deines tvheadend-Servers, die neuesten oben. Oben kannst du nach Titel, Untertitel oder Sender suchen. Mit einem Doppelklick oder **Abspielen** startet die Aufnahme im Hauptfenster.
+Über *Sender → Aufnahmen …* (**⌘⇧A**) öffnet sich eine Liste deiner Aufnahmen. Oben links wählst du **Fertig** (die neuesten oben) oder **Geplant** (die nächsten oben). Oben kannst du nach Titel, Untertitel oder Sender suchen. Mit einem Doppelklick oder **Abspielen** startet die Aufnahme im Hauptfenster.
 
 - Unten steht **▶︎ AUFNAHME** in Orange, daneben Sender, Datum und die Position, z. B. „12:34 / 45:00“.
 - Leertaste, ← / → und ⇧← / ⇧→ funktionieren wie beim Live-Fernsehen, ⌘J spielt 1,5-mal so schnell ab.
 - Mit **⌘L**, einem Klick auf „AUFNAHME“ oder einem Sender oben geht es zurück zum Live-Fernsehen.
+- **Löschen …** entfernt eine fertige Aufnahme endgültig vom Server, streicht eine geplante oder beendet eine laufende Aufnahme. Vorher fragt die App immer nach.
 
 ## Timeshift
 
@@ -93,6 +109,7 @@ Unten links zeigt die Infoleiste **● LIVE** in Rot. Bist du zeitversetzt, steh
 |---|---|
 | ⌥⌘1 – ⌥⌘6 | Favorit 1 – 6 |
 | ⌘↓ / ⌘↑ | nächster / voriger Sender (Favoriten, dann „Weitere“) |
+| ⌘⇧P | Programm |
 | ⌘⇧A | Aufnahmen |
 | ⌘E | Favoriten bearbeiten |
 | ⌘D | aktuellen Sender zu Favoriten |
@@ -132,7 +149,7 @@ Unten links zeigt die Infoleiste **● LIVE** in Rot. Bist du zeitversetzt, steh
 - **„Keine Sender gefunden“:** Adresse, Port oder Zugangsdaten stimmen nicht. Zum Testen `http://SERVER:9981/playlist/channels.m3u` im Browser öffnen, dort muss eine Senderliste erscheinen.
 - **Keine Programminfo unten:** Der verwendete tvheadend-Benutzer darf das EPG nicht lesen. In tvheadend unter *Konfiguration → Benutzer → Zugriffseinträge* den Zugriff auf die Weboberfläche bzw. das EPG erlauben.
 - **Frage nach dem Schlüsselbund nach dem Bauen:** Das ist normal, weil die App bei jedem Bauen neu signiert wird. Einfach „Immer erlauben“ wählen.
-- **Keine Aufnahmen zu sehen:** Der tvheadend-Benutzer braucht in den *Zugriffseinträgen* das Recht für Aufnahmen (Videorekorder/DVR).
+- **Keine Aufnahmen zu sehen oder Aufnehmen klappt nicht:** Der tvheadend-Benutzer braucht in den *Zugriffseinträgen* das Recht für Aufnahmen (Videorekorder/DVR).
 - **Im Vollbild schmale Ränder:** Viele Mac-Bildschirme haben 16:10 statt 16:9.
 - **Altes Icon im Dock:** alte App aus dem Dock entfernen und die Flimmerkiste aus den Programmen neu hineinziehen.
 
@@ -140,10 +157,13 @@ Unten links zeigt die Infoleiste **● LIVE** in Rot. Bist du zeitversetzt, steh
 
 | Datei | Inhalt |
 |---|---|
-| `main.swift` | die komplette App |
+| `main.swift` | die komplette App, inklusive der englischen Übersetzungen |
 | `bauen.sh` | Bauskript (lädt VLCKit, kompiliert, erstellt das Icon, installiert die App) |
 | `Info.plist` | App-Name, Version, Netzwerk-Berechtigungen |
+| `de.lproj`, `en.lproj` | deutsche und englische Texte für macOS (Netzwerk-Hinweis, System-Menüs) |
+| `README.en.md` | diese Seite auf Englisch |
 | `bruecke.h` | Verbindung zwischen Swift und VLCKit |
+| `CHANGELOG.md` | Änderungen je Version |
 | `icon.png` | App-Icon (1024 × 1024) |
 | `screenshot.png` | Bildschirmfoto für diese Seite |
 | `.gitignore` | hält `Frameworks/` und die gebaute App aus dem Repository heraus |
