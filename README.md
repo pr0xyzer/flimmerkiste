@@ -14,6 +14,12 @@
 - **Favoriten:** Bis zu 6 Sender oben in der Leiste, frei wählbar und mit eigenem Kurznamen („HD“ wird automatisch weggelassen). Alle anderen Sender stehen rechts unter **„Weitere“**.
 - **Programminfo:** Die Infoleiste unten zeigt den Titel der laufenden Sendung, Sendezeit, Restzeit und was danach kommt. Eine dünne Linie oben an der Leiste zeigt den Fortschritt der Sendung.
 - **Timeshift:** Die App puffert die letzten 30 Minuten des laufenden Senders auf dem Mac. Damit kannst du anhalten, zurückspulen, vorspulen und mit 1,5-facher Geschwindigkeit wieder zu live aufholen.
+- **Tonspur und Untertitel:** Originalton, Audiodeskription oder Dolby und Untertitel wählst du über das Sprechblasen-Symbol unten rechts oder im Menü *Ton*.
+- **Medientasten:** Play/Pause-Taste, AirPods und das Kontrollzentrum steuern die App. Dort stehen auch Sender, Sendung und Senderlogo.
+- **Senderlogos** aus tvheadend in der Leiste, im „Weitere“-Menü und im Programm (abschaltbar unter *Ansicht*).
+- **Kein Bildschirmschoner:** Solange etwas läuft, bleibt der Bildschirm an. Abschaltbar über die Tasse ☕ oben rechts.
+- **Bild-in-Bild** (⌥⌘P): Das Bild schwebt klein und ohne Leisten über allen Fenstern. Ziehen verschiebt es, Scrollen ändert die Lautstärke, ein Doppelklick holt das große Fenster zurück.
+- **Erinnerungen und Mitteilungen:** Eine Sendung im Programm vormerken, dann kommt zwei Minuten vorher eine Mitteilung. Fertige Aufnahmen meldet die App ebenfalls.
 - **Lautstärke:** Regler unten rechts, bis 150 %. Die Lautstärke bleibt beim Senderwechsel und Neustart erhalten.
 - **Fenster:** Das Bild ist immer 16:9, ohne schwarze Ränder. Das Fenster kann immer im Vordergrund bleiben, drei feste Größen und Vollbild gibt es auch.
 - **Stabil:** Bricht die Verbindung zu tvheadend ab, verbindet sich die App von selbst neu. Der Puffer bleibt dabei erhalten.
@@ -81,6 +87,8 @@ Die Einstellungen lassen sich jederzeit mit **⌘,** ändern. Bei einem anderen 
 - Unten stehen Uhrzeit, Dauer und Beschreibung der gewählten Sendung.
 - **Aufnehmen** (⌘R) plant die Sendung in tvheadend ein. Ist sie schon geplant, wird daraus **Aufnahme löschen**, läuft sie gerade, **Aufnahme beenden**.
 - **Serie aufnehmen** legt in tvheadend eine Serienaufnahme an: Jede Folge auf diesem Sender wird aufgenommen.
+- Oben rechts **suchst du im ganzen Programm**, über alle Sender und Tage. Die Treffer zeigen Datum und Sender und lassen sich direkt aufnehmen.
+- **Erinnern** schickt zwei Minuten vor Beginn eine Mitteilung. Ein Klick darauf schaltet den Sender ein. In der Liste steht dann **🔔 Erinnerung**.
 - **Einschalten** oder ein Doppelklick schaltet auf den Sender um.
 - In der Liste zeigt **● geplant** bzw. **● nimmt auf**, was aufgenommen wird.
 
@@ -91,6 +99,7 @@ Die Einstellungen lassen sich jederzeit mit **⌘,** ändern. Bei einem anderen 
 - Unten steht **▶︎ AUFNAHME** in Orange, daneben Sender, Datum und die Position, z. B. „12:34 / 45:00“.
 - Leertaste, ← / → und ⇧← / ⇧→ funktionieren wie beim Live-Fernsehen, ⌘J spielt 1,5-mal so schnell ab.
 - Mit **⌘L**, einem Klick auf „AUFNAHME“ oder einem Sender oben geht es zurück zum Live-Fernsehen.
+- Die erste Spalte zeigt **✓** für gesehene und den Fortschritt in **%** für angefangene Aufnahmen. Angefangene laufen dort weiter, wo du aufgehört hast. *Wiedergabe → Aufnahme von vorn* startet neu. Mit einem Rechtsklick markierst du Aufnahmen als gesehen oder ungesehen. Der Stand wird auch in tvheadend gespeichert, Kodi sieht ihn also ebenfalls.
 - **Löschen …** entfernt eine fertige Aufnahme endgültig vom Server, streicht eine geplante oder beendet eine laufende Aufnahme. Vorher fragt die App immer nach.
 
 ## Timeshift
@@ -155,6 +164,7 @@ defaults write io.github.flimmerkiste AppleLanguages '(fr)'   # zurück: default
 | ⌘T | immer im Vordergrund |
 | ⌥⌘T | Senderleiste oben ein / aus |
 | ⌥⌘I | Infoleiste unten ein / aus |
+| ⌥⌘P | Bild-in-Bild |
 | ⌘1 / ⌘2 / ⌘3 | Fenstergröße klein (480 px) / mittel (800 px) / groß (1280 px) |
 | ⌃⌘F | Vollbild |
 | ⌘, | Server einstellen |
@@ -192,6 +202,6 @@ Version, Serververbindung und Anzahl der Sender stehen unter **Flimmerkiste → 
 
 ## Lizenzen
 
-- **Flimmerkiste** © 2026 Mara steht unter [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.de) (siehe `LICENSE`). Du darfst den Code kopieren, verändern und weitergeben, solange du Mara als Urheberin nennst und ihn nicht kommerziell nutzt.
+- **Flimmerkiste** © 2026 Mara ([mail@mara-schaefer.com](mailto:mail@mara-schaefer.com)) steht unter [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.de) (siehe `LICENSE`). Du darfst den Code kopieren, verändern und weitergeben, solange du Mara als Urheberin nennst und ihn nicht kommerziell nutzt.
 - Wiedergabe mit [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1). VLCKit ist nicht im Repository enthalten, `bauen.sh` lädt es direkt von VideoLAN.
 - Sender und EPG kommen von [tvheadend](https://tvheadend.org).

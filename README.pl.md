@@ -21,6 +21,8 @@
 - Przeglądanie, odtwarzanie i usuwanie gotowych oraz zaplanowanych nagrań
 - Timeshift: pauza, przewijanie i nadrabianie do transmisji na żywo z prędkością 1,5×
 - Odtwarzanie przez VLCKit: MPEG-2, H.264 i Dolby działają bez transkodowania
+- Wybór ścieżki dźwiękowej i napisów, klawisze multimedialne, logo kanałów; ekran nie gaśnie podczas oglądania
+- Obraz w obrazie (⌥⌘P), wyszukiwanie w całym programie, przypomnienia przed rozpoczęciem audycji
 - Automatyczne sprawdzanie aktualizacji
 
 ## Pobieranie
@@ -46,4 +48,4 @@ Teksty znajdują się w `Sprachen/pl.json`: po lewej niemiecki oryginał, po pra
 
 ## Licencja
 
-Flimmerkiste © 2026 Mara – [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.pl): wolno używać, zmieniać i udostępniać z podaniem autorki, ale nie w celach komercyjnych. Odtwarzanie przez [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1).
+Flimmerkiste © 2026 Mara ([mail@mara-schaefer.com](mailto:mail@mara-schaefer.com)) – [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.pl): wolno używać, zmieniać i udostępniać z podaniem autorki, ale nie w celach komercyjnych. Odtwarzanie przez [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1).

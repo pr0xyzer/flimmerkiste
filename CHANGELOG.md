@@ -1,5 +1,39 @@
 # Änderungen
 
+## 1.6
+
+- Neu: **Tonspur und Untertitel** wählen – über das Sprechblasen-Symbol unten rechts oder im Menü *Ton*
+- Neu: **Medientasten und Kontrollzentrum** – Play/Pause-Taste, AirPods und das Kontrollzentrum steuern die Flimmerkiste, dort erscheinen auch Sender und Sendung
+- Neu: **Senderlogos** aus tvheadend in der Senderleiste, im „Weitere“-Menü und im Programm (abschaltbar unter *Ansicht*)
+- Der Bildschirm geht nicht mehr in den Ruhezustand, solange etwas läuft – abschaltbar über die Tasse oben rechts oder unter *Ansicht*
+- Neu: **Bild-in-Bild** (⌥⌘P) – das Bild schwebt klein und ohne Leisten über allen Fenstern und auf allen Schreibtischen; Ziehen verschiebt es, Scrollen ändert die Lautstärke, Doppelklick holt das große Fenster zurück
+- Neu: **Suche im ganzen Programm** – im Programm-Fenster oben rechts, über alle Sender und Tage, mit Aufnehmen-Knopf
+- Neu: **Erinnerungen** – eine Mitteilung zwei Minuten vor Beginn einer vorgemerkten Sendung; ein Klick darauf schaltet den Sender ein
+- Neu: Mitteilung, wenn eine **Aufnahme fertig** ist (solange die App läuft)
+- Neu: **Gesehen und angefangen** – die Aufnahmen-Liste zeigt ✓ für gesehene und den Fortschritt in % für angefangene Aufnahmen; angefangene laufen dort weiter, wo du aufgehört hast. Der Stand wird auch in tvheadend gespeichert, sodass Kodi ihn ebenfalls sieht. Rechtsklick markiert als gesehen oder ungesehen, *Wiedergabe → Aufnahme von vorn* startet neu
+
+**Fehlerbehebungen**
+
+- Ein geändertes tvheadend-Passwort gilt jetzt sofort und nicht erst nach einem Neustart der App
+- Gewählte Tonspur und Untertitel bleiben beim Spulen im Timeshift erhalten
+- Nach dem Ruhezustand des Macs verbindet sich die App sauber neu, statt hängen zu bleiben
+- Senderlogos, die beim ersten Versuch nicht geladen wurden, werden später erneut geladen
+- Der Update-Hinweis zeigt jetzt die Neuerungen statt der App-Beschreibung
+- Beendet man die App im Bild-in-Bild, öffnet sie beim nächsten Start wieder in normaler Größe
+- Hinweisfenster erscheinen im Bild-in-Bild nicht mehr als winziges Blatt am kleinen Fenster
+- Datum der Aufnahmen und „ohne Titel“ werden jetzt in der eingestellten Sprache angezeigt
+- Der Timeshift-Puffer gibt Verbindungen zu VLC sauber frei
+- Programminfo und Suche funktionieren jetzt auch bei Sendern mit „+“ im Namen (z. B. ANIXE+)
+- Die Suche im Programm nimmt Sonderzeichen wie ( ? + wörtlich
+- Beim Wechsel auf einen anderen tvheadend-Server lädt die App den alten Sender nicht mehr im Hintergrund weiter, alte Senderlogos werden verworfen
+- Gibt es zwei Sender mit gleichem Namen, verschwindet keiner mehr aus den Auswahllisten (Favoriten, „Weitere“, Programm)
+
+**Sicherheit**
+
+- Benutzername und Passwort für tvheadend gehen nur noch an den eingestellten Server – nie an fremde Adressen, etwa wenn ein Senderlogo woanders liegt
+- Der lokale Timeshift-Puffer ist mit einem zufälligen Schlüssel geschützt, damit andere Programme auf dem Mac den Stream nicht mitlesen können
+- Der Update-Hinweis öffnet nur Seiten auf github.com
+
 ## 1.5
 
 - Neu: **Französisch, Niederländisch, Italienisch, Spanisch und Polnisch** – die App richtet sich nach der Sprache des Macs

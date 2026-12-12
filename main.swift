@@ -3,6 +3,8 @@
 import Cocoa
 import Network
 import Security
+import MediaPlayer
+import UserNotifications
 
 // tvheadend-Server (einstellbar über „Flimmerkiste → Server einstellen …“ bzw. ⌘,)
 var server: String {
@@ -40,7 +42,15 @@ func beantworte(_ challenge: URLAuthenticationChallenge,
         fertig(.performDefaultHandling, nil); return
     }
     guard !benutzer.isEmpty, challenge.previousFailureCount == 0 else { fertig(.cancelAuthenticationChallenge, nil); return }
-    fertig(.useCredential, URLCredential(user: benutzer, password: Schluesselbund.lesen(), persistence: .forSession))
+    // Zugangsdaten nur an den eingestellten tvheadend-Server geben – nie an fremde Server
+    // (z. B. wenn ein Senderlogo auf eine andere Adresse zeigt oder umgeleitet wird)
+    guard let eigen = URLComponents(string: server), let host = eigen.host,
+          challenge.protectionSpace.host.lowercased() == host.lowercased(),
+          challenge.protectionSpace.port == (eigen.port ?? (eigen.scheme == "https" ? 443 : 80)) else {
+        fertig(.cancelAuthenticationChallenge, nil); return
+    }
+    // .none: geänderte Zugangsdaten gelten sofort, nicht erst nach einem Neustart
+    fertig(.useCredential, URLCredential(user: benutzer, password: Schluesselbund.lesen(), persistence: .none))
 }
 final class Anmeldung: NSObject, URLSessionTaskDelegate {
     func urlSession(_ s: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
@@ -56,6 +66,7 @@ struct Sender {
     let tvhName: String     // Kanalname in tvheadend (für das EPG)
     let kanalID: String     // channelid aus der Playlist
     let taste: String
+    var logo: String = ""      // Adresse des Senderlogos (aus der Playlist)
     var url: URL {
         URL(string: "\(server)/stream/channelid/\(kanalID)?profile=pass") ?? URL(string: "http://127.0.0.1/")!
     }
@@ -110,12 +121,15 @@ func kurzname(_ n: String) -> String {
 
 // Für „Über Flimmerkiste“ – nach dem Hochladen die echte Adresse eintragen
 let githubURL = "https://github.com/pr0xyzer/flimmerkiste"
+let autorMail = "mail@mara-schaefer.com"
 
 extension NSToolbarItem.Identifier {
     static let senderWahl = NSToolbarItem.Identifier("senderWahl")
     static let lautstaerke = NSToolbarItem.Identifier("lautstaerke")
     static let weitere = NSToolbarItem.Identifier("weitere")
     static let vordergrund = NSToolbarItem.Identifier("vordergrund")
+    static let bildInBild = NSToolbarItem.Identifier("bildInBild")
+    static let wachHalten = NSToolbarItem.Identifier("wachHalten")
 }
 
 // MARK: - Puffer: nimmt den Sender auf dem Mac mit (die letzten 30 Minuten)
@@ -137,6 +151,9 @@ final class Puffer: NSObject, URLSessionDataDelegate {
     var port: UInt16 = 0
     var aktiv: NWConnection?
     var lesePos: Int64 = 0
+    // Zufälliger Schlüssel: nur VLC in dieser App kennt ihn – andere Programme auf dem Mac
+    // können über den lokalen Server nicht mitschauen
+    let schluessel = UUID().uuidString
 
     override init() {
         super.init()
@@ -246,7 +263,7 @@ final class Puffer: NSObject, URLSessionDataDelegate {
         q.sync {
             let ende = segmente.last?.ende ?? Date()
             let p = segmente.isEmpty ? 0 : position(zu: ende.addingTimeInterval(-max(1.5, sekundenZurueck)))
-            return URL(string: "http://127.0.0.1:\(port)/tv.ts?g=\(generation)&p=\(p)")!
+            return URL(string: "http://127.0.0.1:\(port)/tv.ts?g=\(generation)&p=\(p)&k=\(schluessel)")!
         }
     }
 
@@ -269,12 +286,13 @@ final class Puffer: NSObject, URLSessionDataDelegate {
         c.receive(minimumIncompleteLength: 1, maximumLength: 16384) { [weak self] data, _, _, _ in
             guard let self = self, let data = data, let anfrage = String(data: data, encoding: .utf8) else { c.cancel(); return }
             let pfad = anfrage.components(separatedBy: "\r\n").first?.split(separator: " ").dropFirst().first.map(String.init) ?? ""
-            var gen = -1, pos: Int64 = 0
+            var gen = -1, pos: Int64 = 0, k = ""
             for it in URLComponents(string: pfad)?.queryItems ?? [] {
                 if it.name == "g" { gen = Int(it.value ?? "") ?? -1 }
                 if it.name == "p" { pos = Int64(it.value ?? "") ?? 0 }
+                if it.name == "k" { k = it.value ?? "" }
             }
-            guard gen == self.generation else { c.cancel(); return }
+            guard k == self.schluessel, gen == self.generation, pos >= 0 else { c.cancel(); return }
             self.aktiv?.cancel()
             self.aktiv = c
             self.lesePos = pos
@@ -292,6 +310,12 @@ final class Puffer: NSObject, URLSessionDataDelegate {
     }
     private func sende(_ c: NWConnection, gen: Int, pos: Int64) {
         guard gen == generation, c === aktiv else { c.cancel(); return }
+        switch c.state {
+        case .cancelled, .failed:
+            if c === aktiv { aktiv = nil }
+            return
+        default: break
+        }
         var p = pos
         if let erstes = segmente.first, p < erstes.start { p = erstes.start }
         if let d = lies(ab: p, max: 128 * 1024), !d.isEmpty {
@@ -349,6 +373,7 @@ final class Programm: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         let ende: Double
         let dvrUuid: String
         let dvrStatus: String
+        var kanal: String = ""                // Sendername (wichtig für die Suche über alle Sender)
         var laeuft: Bool { let j = Date().timeIntervalSince1970; return start <= j && j < ende }
         var vorbei: Bool { Date().timeIntervalSince1970 >= ende }
     }
@@ -362,6 +387,9 @@ final class Programm: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     var einschaltenKnopf: NSButton!
     var aufnehmenKnopf: NSButton!
     var serieKnopf: NSButton!
+    var erinnernKnopf: NSButton!
+    let suchFeld = NSSearchField()
+    var suchModus = false
     var kanaele: [Sender] = []
     var alle: [Sendung] = []
     var tag: [Sendung] = []
@@ -373,13 +401,20 @@ final class Programm: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     }
 
     func baue() {
-        let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 680, height: 520),
+        let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 780, height: 520),
                         styleMask: [.titled, .closable, .resizable, .utilityWindow], backing: .buffered, defer: false)
         p.title = L("Programm")
         p.isFloatingPanel = true
         p.hidesOnDeactivate = false
         p.setFrameAutosaveName("FlimmerkisteProgramm")
-        p.minSize = NSSize(width: 480, height: 360)
+        p.minSize = NSSize(width: 620, height: 360)
+
+        suchFeld.placeholderString = L("Im Programm suchen")
+        suchFeld.sendsSearchStringImmediately = false
+        suchFeld.sendsWholeSearchString = true
+        suchFeld.target = self
+        suchFeld.action = #selector(suchen)
+        suchFeld.translatesAutoresizingMaskIntoConstraints = false
 
         kanalWahl.target = self
         kanalWahl.action = #selector(kanalGewaehlt)
@@ -431,21 +466,26 @@ final class Programm: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         einschaltenKnopf = NSButton(title: L("Einschalten"), target: self, action: #selector(einschalten))
         aufnehmenKnopf = NSButton(title: L("Aufnehmen"), target: self, action: #selector(aufnehmen))
         serieKnopf = NSButton(title: L("Serie aufnehmen"), target: self, action: #selector(serie))
+        erinnernKnopf = NSButton(title: L("Erinnern"), target: self, action: #selector(erinnern))
         aufnehmenKnopf.keyEquivalent = "r"
         aufnehmenKnopf.keyEquivalentModifierMask = [.command]
-        let knoepfe = NSStackView(views: [einschaltenKnopf, serieKnopf, aufnehmenKnopf])
+        let knoepfe = NSStackView(views: [erinnernKnopf, einschaltenKnopf, serieKnopf, aufnehmenKnopf])
         knoepfe.spacing = 8
         knoepfe.translatesAutoresizingMaskIntoConstraints = false
 
         let v = NSView()
-        for x in [kanalWahl, tagWahl, scroll, info, status, knoepfe] as [NSView] { v.addSubview(x) }
+        for x in [kanalWahl, tagWahl, suchFeld, scroll, info, status, knoepfe] as [NSView] { v.addSubview(x) }
         NSLayoutConstraint.activate([
             kanalWahl.topAnchor.constraint(equalTo: v.topAnchor, constant: 10),
             kanalWahl.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 12),
             kanalWahl.widthAnchor.constraint(equalToConstant: 190),
             tagWahl.centerYAnchor.constraint(equalTo: kanalWahl.centerYAnchor),
             tagWahl.leadingAnchor.constraint(equalTo: kanalWahl.trailingAnchor, constant: 12),
-            tagWahl.trailingAnchor.constraint(lessThanOrEqualTo: v.trailingAnchor, constant: -12),
+            suchFeld.centerYAnchor.constraint(equalTo: kanalWahl.centerYAnchor),
+            suchFeld.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -12),
+            suchFeld.leadingAnchor.constraint(greaterThanOrEqualTo: tagWahl.trailingAnchor, constant: 12),
+            suchFeld.widthAnchor.constraint(greaterThanOrEqualToConstant: 140),
+            suchFeld.widthAnchor.constraint(lessThanOrEqualToConstant: 220),
             scroll.topAnchor.constraint(equalTo: kanalWahl.bottomAnchor, constant: 10),
             scroll.leadingAnchor.constraint(equalTo: v.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: v.trailingAnchor),
@@ -471,40 +511,78 @@ final class Programm: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         kanaele = app.alleSender
         kanalWahl.removeAllItems()
         for (i, k) in kanaele.enumerated() {
-            kanalWahl.addItem(withTitle: k.tvhName)
+            let item = NSMenuItem(title: k.tvhName, action: nil, keyEquivalent: "")
+            item.image = app.logo(k.kanalID, hoehe: 16)
+            item.representedObject = k.kanalID
+            kanalWahl.menu?.addItem(item)
             if i == app.favoriten.count - 1 && i < kanaele.count - 1 { kanalWahl.menu?.addItem(.separator()) }
         }
-        if let k = kanal, let i = kanaele.firstIndex(where: { $0.kanalID == k.kanalID }) {
-            kanalWahl.selectItem(withTitle: kanaele[i].tvhName)
+        if let k = kanal, let item = kanalWahl.itemArray.first(where: { $0.representedObject as? String == k.kanalID }) {
+            kanalWahl.select(item)
         }
         fenster.makeKeyAndOrderFront(nil)
         lade()
     }
     var kanal: Sender? {
-        guard let t = kanalWahl.titleOfSelectedItem else { return nil }
-        return kanaele.first { $0.tvhName == t }
+        guard let id = kanalWahl.selectedItem?.representedObject as? String else { return nil }
+        return kanaele.first { $0.kanalID == id }
     }
-    @objc func kanalGewaehlt() { lade() }
-    @objc func tagGewaehlt() { filtereTag(scrollen: true) }
+    @objc func kanalGewaehlt() { sucheBeenden(); lade() }
+    @objc func tagGewaehlt() {
+        if suchModus { sucheBeenden(); lade() } else { filtereTag(scrollen: true) }
+    }
+    func sucheBeenden() { suchFeld.stringValue = ""; suchModus = false }
+    func neuLaden() { if suchModus { suchen() } else { lade() } }
+
+    // Suche über alle Sender und Tage
+    @objc func suchen() {
+        let begriff = suchFeld.stringValue.trimmingCharacters(in: .whitespaces)
+        guard !begriff.isEmpty else { suchModus = false; lade(); return }
+        guard var c = URLComponents(string: "\(server)/api/epg/events/grid") else { return }
+        // tvheadend deutet den Suchbegriff als regulären Ausdruck – Sonderzeichen wie ( ? + wörtlich nehmen
+        c.queryItems = [URLQueryItem(name: "title", value: NSRegularExpression.escapedPattern(for: begriff)),
+                        URLQueryItem(name: "limit", value: "500")]
+        c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")   // „+“ wörtlich (z. B. ANIXE+)
+        guard let url = c.url else { return }
+        suchModus = true
+        status.stringValue = L("Suche …")
+        netz.dataTask(with: url) { [weak self] data, _, _ in
+            let jetzt = Date().timeIntervalSince1970
+            let liste = (self?.sendungen(aus: data) ?? []).filter { $0.ende > jetzt }.sorted { $0.start < $1.start }
+            DispatchQueue.main.async {
+                guard let self = self, self.suchModus, self.suchFeld.stringValue.trimmingCharacters(in: .whitespaces) == begriff else { return }
+                self.tag = liste
+                self.tabelle.reloadData()
+                self.status.stringValue = liste.isEmpty ? L("Keine Treffer.") : LF("%ld Treffer", liste.count)
+                if !liste.isEmpty { self.tabelle.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false); self.tabelle.scrollRowToVisible(0) }
+                self.aktualisiereKnoepfe()
+            }
+        }.resume()
+    }
+    func sendungen(aus data: Data?) -> [Sendung] {
+        let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        return ((json?["entries"] as? [[String: Any]]) ?? []).compactMap { e in
+            guard let id = (e["eventId"] as? NSNumber)?.intValue else { return nil }
+            func txt(_ k: String) -> String { (e[k] as? String) ?? "" }
+            func zahl(_ k: String) -> Double { (e[k] as? NSNumber)?.doubleValue ?? 0 }
+            let beschreibung = txt("description").isEmpty ? txt("summary") : txt("description")
+            return Sendung(id: id, titel: txt("title"), untertitel: txt("subtitle"), text: beschreibung,
+                           start: zahl("start"), ende: zahl("stop"), dvrUuid: txt("dvrUuid"), dvrStatus: txt("dvrState"),
+                           kanal: txt("channelName"))
+        }
+    }
 
     func lade() {
         guard let k = kanal, var c = URLComponents(string: "\(server)/api/epg/events/grid") else { return }
         c.queryItems = [URLQueryItem(name: "channel", value: k.tvhName), URLQueryItem(name: "limit", value: "1500")]
+        c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")   // „+“ wörtlich (z. B. ANIXE+)
         guard let url = c.url else { return }
         status.stringValue = L("Lade Programm …")
         netz.dataTask(with: url) { [weak self] data, antwort, _ in
             let code = (antwort as? HTTPURLResponse)?.statusCode ?? 0
-            let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-            let liste: [Sendung] = ((json?["entries"] as? [[String: Any]]) ?? []).compactMap { e in
-                guard let id = (e["eventId"] as? NSNumber)?.intValue else { return nil }
-                func txt(_ k: String) -> String { (e[k] as? String) ?? "" }
-                func zahl(_ k: String) -> Double { (e[k] as? NSNumber)?.doubleValue ?? 0 }
-                let beschreibung = txt("description").isEmpty ? txt("summary") : txt("description")
-                return Sendung(id: id, titel: txt("title"), untertitel: txt("subtitle"), text: beschreibung,
-                               start: zahl("start"), ende: zahl("stop"), dvrUuid: txt("dvrUuid"), dvrStatus: txt("dvrState"))
-            }.sorted { $0.start < $1.start }
+            let liste = (self?.sendungen(aus: data) ?? []).sorted { $0.start < $1.start }
             DispatchQueue.main.async {
-                guard let self = self, self.kanal?.kanalID == k.kanalID else { return }
+                guard let self = self, !self.suchModus, self.kanal?.kanalID == k.kanalID else { return }
                 self.alle = liste
                 self.filtereTag(scrollen: true)
                 if code != 200 { self.status.stringValue = L("Programm konnte nicht geladen werden.") }
@@ -545,14 +623,21 @@ final class Programm: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         switch id.rawValue {
         case "zeit":
             f.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: s.laeuft ? .semibold : .regular)
-            f.stringValue = "\(df.string(from: Date(timeIntervalSince1970: s.start)))–\(df.string(from: Date(timeIntervalSince1970: s.ende)))"
+            if suchModus {
+                let tf = DateFormatter(); tf.locale = gebietsschema; tf.dateFormat = englisch ? "EEE d MMM HH:mm" : "EE dd.MM. HH:mm"
+                f.stringValue = tf.string(from: Date(timeIntervalSince1970: s.start))
+            } else {
+                f.stringValue = "\(df.string(from: Date(timeIntervalSince1970: s.start)))–\(df.string(from: Date(timeIntervalSince1970: s.ende)))"
+            }
         case "titel":
             f.stringValue = s.untertitel.isEmpty ? s.titel : "\(s.titel) – \(s.untertitel)"
+            if suchModus && !s.kanal.isEmpty { f.stringValue += "  ·  " + kurzname(s.kanal) }
             f.toolTip = f.stringValue
         default:
             if s.dvrStatus == "recording" { f.stringValue = L("● nimmt auf"); f.textColor = .systemRed }
             else if !s.dvrUuid.isEmpty && s.dvrStatus != "completed" { f.stringValue = L("● geplant"); f.textColor = .systemRed }
             else if s.dvrStatus == "completed" { f.stringValue = L("✓ aufgen."); f.textColor = .secondaryLabelColor }
+            else if app?.hatErinnerung(s.id) == true { f.stringValue = L("🔔 Erinnerung"); f.textColor = .systemOrange }
             else if s.laeuft { f.stringValue = L("läuft"); f.textColor = .controlAccentColor }
             else { f.stringValue = "" }
         }
@@ -570,6 +655,7 @@ final class Programm: NSObject, NSTableViewDataSource, NSTableViewDelegate {
             einschaltenKnopf.isEnabled = kanal != nil
             aufnehmenKnopf.isEnabled = false
             serieKnopf.isEnabled = false
+            erinnernKnopf.isEnabled = false
             return
         }
         let df = DateFormatter(); df.locale = gebietsschema; df.dateFormat = englisch ? "EEEE d MMM, HH:mm" : "EEEE, dd.MM., HH:mm"
@@ -583,11 +669,15 @@ final class Programm: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         else { aufnehmenKnopf.title = L("Aufnehmen") }
         aufnehmenKnopf.isEnabled = geplant || (!s.vorbei && s.dvrStatus != "completed")
         serieKnopf.isEnabled = !s.vorbei
+        erinnernKnopf.title = app?.hatErinnerung(s.id) == true ? L("Erinnerung entfernen") : L("Erinnern")
+        erinnernKnopf.isEnabled = !s.laeuft && !s.vorbei
     }
 
     // Aktionen
     @objc func einschalten() {
-        guard let k = kanal else { return }
+        var ziel = kanal
+        if suchModus, let s = gewaehlt, let k = kanaele.first(where: { $0.tvhName == s.kanal }) { ziel = k }
+        guard let k = ziel else { return }
         app?.spiele(k)
         app?.window.makeKeyAndOrderFront(nil)
     }
@@ -622,12 +712,33 @@ final class Programm: NSObject, NSTableViewDataSource, NSTableViewDelegate {
             tvhPost("api/dvr/autorec/create_by_series", ["event_id": String(s.id), "config_uuid": ""]) { self?.nachAktion($0, LF("Serienaufnahme angelegt: %@", s.titel)) }
         }
     }
+    @objc func erinnern() {
+        guard let s = gewaehlt, let app = app else { return }
+        let sendername = suchModus ? s.kanal : (kanal?.tvhName ?? s.kanal)
+        app.erinnerungUmschalten(id: s.id, titel: s.titel, kanal: sendername, start: s.start) { [weak self] meldung in
+            self?.status.stringValue = meldung
+            self?.tabelle.reloadData()
+            self?.aktualisiereKnoepfe()
+        }
+    }
     func nachAktion(_ ok: Bool, _ meldung: String) {
         status.stringValue = ok ? meldung : L("Das hat nicht geklappt – fehlt dem tvheadend-Benutzer das Aufnahme-Recht?")
         // tvheadend braucht einen Moment, bis die Änderung im EPG steht
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.lade() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.neuLaden() }
         app?.aufnahmenNeuLaden()
     }
+}
+
+// Durchsichtige Fläche über dem Bild im Bild-in-Bild-Modus: Ziehen verschiebt das Fenster,
+// Doppelklick holt das große Fenster zurück, Scrollen ändert die Lautstärke
+final class ZiehFlaeche: NSView {
+    var doppelklick: (() -> Void)?
+    var scrollen: ((CGFloat) -> Void)?
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 { doppelklick?() } else { window?.performDrag(with: event) }
+    }
+    override func scrollWheel(with event: NSEvent) { scrollen?(event.scrollingDeltaY) }
 }
 
 // Eine fertige Aufnahme aus tvheadend
@@ -639,6 +750,8 @@ struct Aufnahme {
     let start: Double
     let ende: Double
     var status: String = ""               // tvheadend: scheduled, recording, completed …
+    var tvhPosition: Double = 0           // tvheadend „playposition“ in Sekunden (nutzt auch Kodi)
+    var tvhAnzahl: Int = 0                // tvheadend „playcount“: wie oft zu Ende geschaut
     var dauer: Double { max(0, ende - start) }
     var url: URL? { URL(string: "\(server)/dvrfile/\(uuid)") }
     var urlMitAnmeldung: URL? {
@@ -651,8 +764,31 @@ struct Aufnahme {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSWindowDelegate, VLCMediaPlayerDelegate,
-                         NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
+                         NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSMenuDelegate,
+                         UNUserNotificationCenterDelegate {
     var window: NSWindow!
+    // Bild-in-Bild
+    var miniModus = false
+    var vorMini: (rahmen: NSRect, senderleiste: Bool)?
+    let ziehFlaeche = ZiehFlaeche()
+    let pipKnopf = NSButton(title: "", target: nil, action: nil)
+    var miniItem: NSMenuItem!
+    var aufnahmenTimer: Timer?
+    // Senderlogos, Tonspuren, Medientasten, Wachhalten
+    var logos: [String: NSImage] = [:]       // kanalID → Logo
+    var logosLaden: Set<String> = []
+    var logoUpdateGeplant = false
+    let spurKnopf = NSButton(title: "", target: nil, action: nil)
+    let tonspurMenue = NSMenu(title: "")
+    let untertitelMenue = NSMenu(title: "")
+    var logosItem: NSMenuItem!
+    var wachToken: NSObjectProtocol?
+    var fortsetzenBei: Double?                // Sekunden, ab denen eine Aufnahme weiterläuft
+    var standTakt = 0
+    var gewaehlteTonspur: String?             // gilt bis zum nächsten Senderwechsel
+    var gewaehlteUntertitel: String?
+    let wachKnopf = NSButton(title: "", target: nil, action: nil)
+    var wachItem: NSMenuItem!
     let videoView = NSView()
     let player = VLCMediaPlayer()
     var segment: NSSegmentedControl?
@@ -783,6 +919,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         window.titleVisibility = .hidden
 
         baueMenue()
+        richteMedientastenEin()
+        UNUserNotificationCenter.current().delegate = self
+        // Nach dem Ruhezustand ist die Verbindung zu tvheadend weg – live sauber neu starten
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self = self, !server.isEmpty else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                if self.aufnahme == nil { self.spiele(self.sender) }
+                self.ladePlaylist()
+            }
+        }
+        raeumeErinnerungenAuf()
+        aufnahmenTimer = Timer.scheduledTimer(withTimeInterval: 180, repeats: true) { [weak self] _ in self?.pruefeFertigeAufnahmen() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.pruefeFertigeAufnahmen() }
         setzeVordergrund(immerOben)
         if server.isEmpty {
             // erster Start: nach dem Server fragen
@@ -826,7 +975,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-    func applicationWillTerminate(_ notification: Notification) { player.stop(); puffer.stoppe() }
+    func applicationWillTerminate(_ notification: Notification) {
+        // Beim Beenden im Bild-in-Bild die große Fenstergröße merken, nicht die kleine
+        if miniModus, let r = vorMini?.rahmen { window.setFrame(r, display: false) }
+        if aufnahme != nil { merkeStand(endgueltig: true) }
+        player.stop(); puffer.stoppe(); aktualisiereWachhalten(aus: true)
+    }
 
     // MARK: Wiedergabe
     func spiele(_ s: Sender) {
@@ -835,8 +989,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
             zeige(server.isEmpty ? L("Kein tvheadend-Server eingestellt – ⌘, drücken") : L("Keine Sender gefunden"))
             return
         }
+        if aufnahme != nil { merkeStand(endgueltig: true) }
         sender = s
         aufnahme = nil
+        gewaehlteTonspur = nil; gewaehlteUntertitel = nil
         player.stop()
         puffer.starte(s.url)
         spieleAb(sekundenZurueck: 0)
@@ -868,8 +1024,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
     func mediaPlayerStateChanged(_ aNotification: Notification) {
         let st = player.state
         if st == .playing || st == .buffering { wendeLautstaerkeAn() }
+        if st == .playing {
+            // Spuren sind erst kurz nach dem Start bekannt
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.stelleSpurenWiederHer() }
+        }
+        aktualisiereWachhalten()
+        aktualisiereNowPlaying()
         if aufnahme != nil {
-            if st == .ended { pausiert = true; zeigeVersatz() }
+            if st == .playing, let p = fortsetzenBei {
+                // dort weitermachen, wo man aufgehört hat
+                fortsetzenBei = nil
+                let gesamt = gesamtLaenge()
+                if gesamt > 0 {
+                    player.position = Float(p / gesamt)
+                    zeigeHinweisText(LF("Fortgesetzt bei %@", dauerText(p)))
+                }
+            }
+            if st == .ended { pausiert = true; zeigeVersatz(); merkeStand(endgueltig: true, zuEnde: true) }
             if st == .error { zeige(L("⚠︎ Aufnahme lässt sich nicht abspielen")) }
             return
         }
@@ -890,9 +1061,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         if pausiert { player.play() } else { aufholen = false; player.rate = 1; player.pause() }
         pausiert.toggle()
         zeigeVersatz()
+        aktualisiereNowPlaying()
+        aktualisiereWachhalten()
     }
     @objc func zuLive() {
-        if aufnahme != nil { aufnahmeMedia = nil; spiele(sender); return }
+        if aufnahme != nil { spiele(sender); aufnahmeMedia = nil; return }
         spieleAb(sekundenZurueck: 0)
     }
     @objc func aufholenUmschalten() {
@@ -922,7 +1095,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
     @objc func zurueck60() { springe(-60) }
     @objc func vor60() { springe(60) }
     func tsTakt() {
-        if aufnahme != nil { zeigeVersatz(); zeigeFortschritt(); return }
+        if aufnahme != nil {
+            zeigeVersatz(); zeigeFortschritt()
+            standTakt += 1
+            if standTakt % 10 == 0 { merkeStand(endgueltig: false) }   // alle 10 s lokal merken
+            return
+        }
         if aufholen && puffer.status().versatz <= liveGrenze { aufholen = false; player.rate = 1 }
         zeigeVersatz()
     }
@@ -953,6 +1131,174 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         aufholItem?.state = aufholen ? .on : .off
     }
 
+    // MARK: Senderlogos
+    var logosAn: Bool {
+        get { defaults.object(forKey: "logosAn") == nil ? true : defaults.bool(forKey: "logosAn") }
+        set { defaults.set(newValue, forKey: "logosAn") }
+    }
+    @objc func umschaltenLogos() {
+        logosAn.toggle()
+        logosItem.state = logosAn ? .on : .off
+        baueSegmente()
+    }
+    func ladeLogos() {
+        for k in kanaele where !k.logo.isEmpty && logos[k.kanalID] == nil && !logosLaden.contains(k.kanalID) {
+            guard let u = URL(string: k.logo) else { continue }
+            logosLaden.insert(k.kanalID)
+            netz.dataTask(with: u) { [weak self] data, _, _ in
+                guard let data = data, let bild = NSImage(data: data), bild.size.height > 0 else {
+                    DispatchQueue.main.async { self?.logosLaden.remove(k.kanalID) }   // beim nächsten Laden noch mal versuchen
+                    return
+                }
+                DispatchQueue.main.async {
+                    self?.logos[k.kanalID] = bild
+                    self?.logoUpdatePlanen()
+                }
+            }.resume()
+        }
+    }
+    // viele Logos kommen fast gleichzeitig – Leiste und Menüs nur einmal neu aufbauen
+    func logoUpdatePlanen() {
+        guard !logoUpdateGeplant else { return }
+        logoUpdateGeplant = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            guard let self = self else { return }
+            self.logoUpdateGeplant = false
+            self.baueSegmente()
+            self.fuelleWeitere()
+            self.aktualisiereNowPlaying()
+        }
+    }
+    func logo(_ kanalID: String, hoehe: CGFloat) -> NSImage? {
+        // Favoriten aus den Einstellungen kennen ihr Logo nicht – über die Kanal-ID nachschlagen
+        guard let original = logos[kanalID], original.size.height > 0, let kopie = original.copy() as? NSImage else { return nil }
+        let breite = min(hoehe * 4, original.size.width * hoehe / original.size.height)
+        kopie.size = NSSize(width: breite, height: hoehe)
+        return kopie
+    }
+
+    // MARK: Tonspur und Untertitel
+    func spuren(ton: Bool) -> [(Int32, String)] {
+        let namen = ((ton ? player.audioTrackNames : player.videoSubTitlesNames) as? [String]) ?? []
+        let nummern = ((ton ? player.audioTrackIndexes : player.videoSubTitlesIndexes) as? [NSNumber]) ?? []
+        return zip(nummern, namen).map { (nr, name) in (Int32(nr.intValue), nr.intValue < 0 ? L("Aus") : name) }
+    }
+    func fuelleSpuren(_ menue: NSMenu, ton: Bool) {
+        let aktuell = ton ? player.currentAudioTrackIndex : player.currentVideoSubTitleIndex
+        let liste = spuren(ton: ton)
+        if liste.isEmpty {
+            let leer = NSMenuItem(title: L("Keine vorhanden"), action: nil, keyEquivalent: "")
+            leer.isEnabled = false
+            menue.addItem(leer)
+        }
+        for (nummer, name) in liste {
+            let item = NSMenuItem(title: name, action: ton ? #selector(tonspurGewaehlt(_:)) : #selector(untertitelGewaehlt(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = Int(nummer)
+            item.state = nummer == aktuell ? .on : .off
+            menue.addItem(item)
+        }
+    }
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu === tonspurMenue || menu === untertitelMenue {
+            menu.removeAllItems()
+            fuelleSpuren(menu, ton: menu === tonspurMenue)
+        }
+    }
+    @objc func spurMenueZeigen() {
+        let m = NSMenu()
+        let t = NSMenuItem(title: L("Tonspur"), action: nil, keyEquivalent: ""); t.isEnabled = false
+        m.addItem(t)
+        fuelleSpuren(m, ton: true)
+        m.addItem(.separator())
+        let u = NSMenuItem(title: L("Untertitel"), action: nil, keyEquivalent: ""); u.isEnabled = false
+        m.addItem(u)
+        fuelleSpuren(m, ton: false)
+        m.popUp(positioning: nil, at: NSPoint(x: 0, y: spurKnopf.bounds.height + 4), in: spurKnopf)
+    }
+    @objc func tonspurGewaehlt(_ item: NSMenuItem) {
+        player.currentAudioTrackIndex = Int32(item.tag)
+        gewaehlteTonspur = item.title
+    }
+    @objc func untertitelGewaehlt(_ item: NSMenuItem) {
+        player.currentVideoSubTitleIndex = Int32(item.tag)
+        gewaehlteUntertitel = item.title
+    }
+    // Nach einem Sprung im Timeshift startet VLC neu – die gewählten Spuren (gleicher Name) wieder einstellen
+    func stelleSpurenWiederHer() {
+        if let name = gewaehlteTonspur, let t = spuren(ton: true).first(where: { $0.1 == name }),
+           player.currentAudioTrackIndex != t.0 {
+            player.currentAudioTrackIndex = t.0
+        }
+        if let name = gewaehlteUntertitel, let t = spuren(ton: false).first(where: { $0.1 == name }),
+           player.currentVideoSubTitleIndex != t.0 {
+            player.currentVideoSubTitleIndex = t.0
+        }
+    }
+
+    // MARK: Medientasten und Kontrollzentrum
+    func richteMedientastenEin() {
+        let c = MPRemoteCommandCenter.shared()
+        c.togglePlayPauseCommand.addTarget { [weak self] _ in self?.pauseWeiter(); return .success }
+        c.playCommand.addTarget { [weak self] _ in
+            if self?.pausiert == true { self?.pauseWeiter() }
+            return .success
+        }
+        c.pauseCommand.addTarget { [weak self] _ in
+            if self?.pausiert == false { self?.pauseWeiter() }
+            return .success
+        }
+        c.nextTrackCommand.addTarget { [weak self] _ in self?.naechsterSender(); return .success }
+        c.previousTrackCommand.addTarget { [weak self] _ in self?.vorigerSender(); return .success }
+        c.skipForwardCommand.preferredIntervals = [10]
+        c.skipForwardCommand.addTarget { [weak self] _ in self?.vor10(); return .success }
+        c.skipBackwardCommand.preferredIntervals = [10]
+        c.skipBackwardCommand.addTarget { [weak self] _ in self?.zurueck10(); return .success }
+    }
+    func aktualisiereNowPlaying() {
+        let titel = jetztLabel.stringValue
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: titel.isEmpty ? (aufnahme?.titel ?? sender.name) : titel,
+            MPMediaItemPropertyArtist: aufnahme?.sender ?? sender.name,
+            MPNowPlayingInfoPropertyIsLiveStream: aufnahme == nil,
+            MPNowPlayingInfoPropertyPlaybackRate: pausiert ? 0.0 : Double(player.rate),
+        ]
+        if aufnahme == nil, let bild = logo(sender.kanalID, hoehe: 256) {
+            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: bild.size) { _ in bild }
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        MPNowPlayingInfoCenter.default().playbackState = pausiert ? .paused : .playing
+    }
+
+    // MARK: Bildschirm wach halten, solange etwas läuft
+    var wachHalten: Bool {
+        get { defaults.object(forKey: "wachHalten") == nil ? true : defaults.bool(forKey: "wachHalten") }
+        set { defaults.set(newValue, forKey: "wachHalten") }
+    }
+    @objc func umschaltenWachHalten() {
+        wachHalten.toggle()
+        zeigeWachHalten()
+        aktualisiereWachhalten()
+    }
+    func zeigeWachHalten() {
+        wachKnopf.image = NSImage(systemSymbolName: wachHalten ? "cup.and.saucer.fill" : "cup.and.saucer",
+                                  accessibilityDescription: L("Bildschirm wach halten"))
+        wachKnopf.contentTintColor = wachHalten ? .controlAccentColor : .secondaryLabelColor
+        wachKnopf.toolTip = wachHalten ? L("Bildschirm wach halten: an") : L("Bildschirm wach halten: aus")
+        wachItem?.state = wachHalten ? .on : .off
+    }
+    func aktualisiereWachhalten(aus: Bool = false) {
+        let st = player.state
+        let laeuft = !aus && wachHalten && !pausiert && (st == .playing || st == .buffering || st == .opening)
+        if laeuft && wachToken == nil {
+            wachToken = ProcessInfo.processInfo.beginActivity(options: [.idleDisplaySleepDisabled, .userInitiated],
+                                                              reason: "Flimmerkiste zeigt Fernsehen")
+        } else if !laeuft, let t = wachToken {
+            ProcessInfo.processInfo.endActivity(t)
+            wachToken = nil
+        }
+    }
+
     // MARK: Lautstärke
     func wendeLautstaerkeAn() {
         player.audio?.volume = Int32(stumm ? 0 : lautstaerke)
@@ -980,6 +1326,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         let s = sender
         guard var c = URLComponents(string: "\(server)/api/epg/events/grid") else { return }
         c.queryItems = [URLQueryItem(name: "channel", value: s.tvhName), URLQueryItem(name: "limit", value: "3")]
+        c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")   // „+“ wörtlich (z. B. ANIXE+)
         guard let url = c.url else { return }
         netz.dataTask(with: url) { [weak self] data, _, _ in
             guard let data = data,
@@ -1018,6 +1365,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         zeitText = zeit
         danachText = danach
         zeigeFortschritt()
+        aktualisiereNowPlaying()
     }
     func zeigeFortschritt() {
         if let a = aufnahme {
@@ -1026,7 +1374,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
             let gesamt = laenge > 0 ? laenge : a.dauer
             let pos = Double(player.position) * gesamt
             fuellBreite?.constant = gesamt > 0 ? (infoLeiste.bounds.width * CGFloat(max(0, min(1, pos / gesamt)))).rounded() : 0
-            let f = DateFormatter(); f.dateFormat = "dd.MM.yy HH:mm"
+            let f = DateFormatter(); f.locale = gebietsschema; f.dateStyle = .short; f.timeStyle = .short
             var teile = [a.sender, f.string(from: Date(timeIntervalSince1970: a.start)), "\(dauerText(pos)) / \(dauerText(gesamt))"]
             if !a.untertitel.isEmpty { teile.insert(a.untertitel, at: 0) }
             zeitLabel.stringValue = teile.filter { !$0.isEmpty }.joined(separator: "  ·  ")
@@ -1081,7 +1429,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         tabelle.style = .inset
         tabelle.rowHeight = 22
         tabelle.allowsMultipleSelection = false
-        for (id, titel, breite) in [("titel", L("Titel"), 280.0), ("sender", L("Sender"), 120.0), ("datum", L("Datum"), 110.0), ("dauer", L("Dauer"), 60.0)] {
+        for (id, titel, breite) in [("stand", "", 46.0), ("titel", L("Titel"), 260.0), ("sender", L("Sender"), 110.0), ("datum", L("Datum"), 110.0), ("dauer", L("Dauer"), 60.0)] {
             let spalte = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(id))
             spalte.title = titel
             spalte.width = CGFloat(breite)
@@ -1091,6 +1439,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         tabelle.delegate = self
         tabelle.target = self
         tabelle.doubleAction = #selector(aufnahmeDoppelklick)
+        let kontext = NSMenu()
+        kontext.addItem(withTitle: L("Als gesehen markieren"), action: #selector(alsGesehen), keyEquivalent: "")
+        kontext.addItem(withTitle: L("Als ungesehen markieren"), action: #selector(alsUngesehen), keyEquivalent: "")
+        for i in kontext.items { i.target = self }
+        tabelle.menu = kontext
 
         let scroll = NSScrollView()
         scroll.documentView = tabelle
@@ -1180,12 +1533,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
                 guard let uuid = e["uuid"] as? String else { return nil }
                 func txt(_ k: String) -> String { (e[k] as? String) ?? "" }
                 func zahl(_ k: String) -> Double { (e[k] as? NSNumber)?.doubleValue ?? 0 }
-                let titel = txt("disp_title").isEmpty ? "(ohne Titel)" : txt("disp_title")
+                let titel = txt("disp_title").isEmpty ? L("(ohne Titel)") : txt("disp_title")
                 let unter = txt("disp_subtitle").isEmpty ? txt("disp_extratext") : txt("disp_subtitle")
                 let start = zahl("start_real") > 0 ? zahl("start_real") : zahl("start")
                 let ende = zahl("stop_real") > 0 ? zahl("stop_real") : zahl("stop")
                 return Aufnahme(uuid: uuid, titel: titel, untertitel: unter, sender: txt("channelname"),
-                                start: start, ende: ende, status: txt("sched_status"))
+                                start: start, ende: ende, status: txt("sched_status"),
+                                tvhPosition: zahl("playposition"), tvhAnzahl: Int(zahl("playcount")))
             }.sorted { geplant ? $0.start < $1.start : $0.start > $1.start }
             DispatchQueue.main.async {
                 guard let self = self else { return }
@@ -1220,13 +1574,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
             f.lineBreakMode = .byTruncatingTail
             return f
         }()
-        let df = DateFormatter(); df.dateFormat = "dd.MM.yy HH:mm"
+        let df = DateFormatter(); df.locale = gebietsschema; df.dateStyle = .short; df.timeStyle = .short
         switch id.rawValue {
         case "titel":
             feld.stringValue = (a.status == "recording" ? "● " : "") + (a.untertitel.isEmpty ? a.titel : "\(a.titel) – \(a.untertitel)")
             feld.toolTip = feld.stringValue
         case "sender": feld.stringValue = a.sender
         case "datum": feld.stringValue = df.string(from: Date(timeIntervalSince1970: a.start))
+        case "stand":
+            let st = stand(a)
+            if st.fertig {
+                feld.stringValue = "✓"; feld.toolTip = L("Bereits gesehen")
+            } else if st.pos > 30, a.dauer > 0 {
+                feld.stringValue = "\(min(99, Int(st.pos / a.dauer * 100))) %"
+                feld.toolTip = LF("Angefangen: %@ von %@", dauerText(st.pos), dauerText(a.dauer))
+            } else {
+                feld.stringValue = ""; feld.toolTip = nil
+            }
+            feld.alignment = .center
+            feld.textColor = st.fertig ? .systemGreen : .controlAccentColor
+            return feld
         default: feld.stringValue = "\(Int((a.dauer / 60).rounded())) min"
         }
         feld.textColor = id.rawValue == "titel" ? .labelColor : .secondaryLabelColor
@@ -1242,6 +1609,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         spieleAufnahme(a)
     }
     func spieleAufnahme(_ a: Aufnahme) {
+        if aufnahme != nil { merkeStand(endgueltig: true) }
+        let st = stand(a)
+        fortsetzenBei = (!st.fertig && st.pos > 30) ? st.pos : nil
         // Wenn der lokale Puffer-Server mit Anmeldung arbeitet, geht VLC mit Zugangsdaten direkt an tvheadend
         guard let u = a.urlMitAnmeldung else { return }
         puffer.stoppe()
@@ -1264,6 +1634,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         zeige(a.titel, tip: a.untertitel.isEmpty ? a.titel : a.untertitel)
         zeigeVersatz()
         window.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Gesehen / angefangen (lokal gemerkt und zu tvheadend übertragen, wie bei Kodi)
+    var wiedergabeStand: [String: [String: Double]] {
+        get { (defaults.dictionary(forKey: "aufnahmeStand") as? [String: [String: Double]]) ?? [:] }
+        set { defaults.set(newValue, forKey: "aufnahmeStand") }
+    }
+    func stand(_ a: Aufnahme) -> (pos: Double, fertig: Bool) {
+        if let d = wiedergabeStand[a.uuid] { return (d["pos"] ?? 0, (d["fertig"] ?? 0) > 0) }
+        return (a.tvhPosition, a.tvhAnzahl > 0)
+    }
+    func gesamtLaenge() -> Double {
+        let laenge = Double(aufnahmeMedia?.length.intValue ?? 0) / 1000
+        return laenge > 0 ? laenge : (aufnahme?.dauer ?? 0)
+    }
+    func merkeStand(endgueltig: Bool, zuEnde: Bool = false) {
+        guard let a = aufnahme else { return }
+        let gesamt = gesamtLaenge()
+        guard gesamt > 0 else { return }
+        let pos = Double(player.position) * gesamt
+        let fertig = zuEnde || pos > gesamt * 0.92 || stand(a).fertig && pos < 30
+        setzeStand(a, pos: fertig ? 0 : pos, fertig: fertig, anTvheadend: endgueltig)
+    }
+    func setzeStand(_ a: Aufnahme, pos: Double, fertig: Bool, anTvheadend: Bool) {
+        var w = wiedergabeStand
+        w[a.uuid] = ["pos": pos, "fertig": fertig ? 1 : 0]
+        wiedergabeStand = w
+        guard anTvheadend else { return }
+        // tvheadend speichert Position und „gesehen“ selbst – so sieht auch Kodi den Stand
+        let knoten: [String: Any] = ["uuid": a.uuid, "playposition": Int(pos), "playcount": fertig ? max(1, a.tvhAnzahl) : 0]
+        if let daten = try? JSONSerialization.data(withJSONObject: knoten), let json = String(data: daten, encoding: .utf8) {
+            tvhPost("api/idnode/save", ["node": json]) { [weak self] _ in self?.aufnahmenNeuLaden() }
+        }
+    }
+    func markierteAufnahme() -> Aufnahme? {
+        guard let t = aufnahmenTabelle else { return nil }
+        let row = t.clickedRow >= 0 ? t.clickedRow : t.selectedRow
+        return row >= 0 && row < aufnahmenGefiltert.count ? aufnahmenGefiltert[row] : nil
+    }
+    @objc func alsGesehen() {
+        guard let a = markierteAufnahme() else { return }
+        setzeStand(a, pos: 0, fertig: true, anTvheadend: true)
+        aufnahmenTabelle?.reloadData()
+    }
+    @objc func alsUngesehen() {
+        guard let a = markierteAufnahme() else { return }
+        setzeStand(a, pos: 0, fertig: false, anTvheadend: true)
+        aufnahmenTabelle?.reloadData()
+    }
+    @objc func aufnahmeVonVorn() {
+        guard aufnahme != nil else { return }
+        player.position = 0
+        if pausiert { pauseWeiter() }
+    }
+    // kurzer Hinweis in der Infoleiste (z. B. „Fortgesetzt bei 12:34“), danach wieder der Titel
+    func zeigeHinweisText(_ text: String) {
+        guard let a = aufnahme else { return }
+        jetztLabel.stringValue = text
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+            guard let self = self, self.aufnahme?.uuid == a.uuid else { return }
+            self.jetztLabel.stringValue = a.titel
+        }
     }
 
     // MARK: Infoleiste unten
@@ -1332,7 +1764,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         obenKnopf.imagePosition = .imageOnly
         obenKnopf.target = self
         obenKnopf.action = #selector(umschaltenVordergrund)
-        let tonLeiste = NSStackView(views: [knopf, r])
+        spurKnopf.isBordered = false
+        spurKnopf.image = NSImage(systemSymbolName: "captions.bubble", accessibilityDescription: L("Tonspur und Untertitel"))
+        spurKnopf.toolTip = L("Tonspur und Untertitel")
+        spurKnopf.target = self
+        spurKnopf.action = #selector(spurMenueZeigen)
+        pipKnopf.isBordered = false
+        pipKnopf.image = NSImage(systemSymbolName: "pip.enter", accessibilityDescription: L("Bild-in-Bild"))
+        pipKnopf.toolTip = L("Bild-in-Bild (⌥⌘P)")
+        pipKnopf.target = self
+        pipKnopf.action = #selector(bildInBild)
+        let abstand = NSView()
+        abstand.widthAnchor.constraint(equalToConstant: 6).isActive = true
+        let tonLeiste = NSStackView(views: [spurKnopf, abstand, knopf, r])
         tonLeiste.spacing = 4
         tonLeiste.translatesAutoresizingMaskIntoConstraints = false
         tonLeiste.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -1378,6 +1822,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         inhalt.layer?.backgroundColor = NSColor.black.cgColor
         inhalt.addSubview(videoView)
         inhalt.addSubview(infoLeiste)
+        ziehFlaeche.translatesAutoresizingMaskIntoConstraints = false
+        ziehFlaeche.isHidden = true
+        ziehFlaeche.toolTip = L("Doppelklick: zurück zum großen Fenster")
+        ziehFlaeche.doppelklick = { [weak self] in self?.bildInBild() }
+        ziehFlaeche.scrollen = { [weak self] d in
+            guard let self = self, abs(d) > 0.5 else { return }
+            self.lautstaerke += d > 0 ? 3 : -3
+            self.stumm = false
+            self.wendeLautstaerkeAn()
+        }
+        inhalt.addSubview(ziehFlaeche)
         videoUnten = videoView.bottomAnchor.constraint(equalTo: infoLeiste.topAnchor)
         videoUntenOhneLeiste = videoView.bottomAnchor.constraint(equalTo: inhalt.bottomAnchor)
         NSLayoutConstraint.activate([
@@ -1387,18 +1842,159 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
             infoLeiste.leadingAnchor.constraint(equalTo: inhalt.leadingAnchor),
             infoLeiste.trailingAnchor.constraint(equalTo: inhalt.trailingAnchor),
             infoLeiste.bottomAnchor.constraint(equalTo: inhalt.bottomAnchor),
+            ziehFlaeche.topAnchor.constraint(equalTo: videoView.topAnchor),
+            ziehFlaeche.bottomAnchor.constraint(equalTo: videoView.bottomAnchor),
+            ziehFlaeche.leadingAnchor.constraint(equalTo: videoView.leadingAnchor),
+            ziehFlaeche.trailingAnchor.constraint(equalTo: videoView.trailingAnchor),
         ])
         setzeLeiste()
         return inhalt
     }
     func setzeLeiste() {
-        infoLeiste.isHidden = !infoAn
-        videoUnten?.isActive = infoAn
-        videoUntenOhneLeiste?.isActive = !infoAn
+        let zeigen = infoAn && !miniModus
+        infoLeiste.isHidden = !zeigen
+        videoUnten?.isActive = zeigen
+        videoUntenOhneLeiste?.isActive = !zeigen
+    }
+
+    // MARK: Bild-in-Bild (kleines schwebendes Fenster ohne Leisten, auf allen Schreibtischen)
+    @objc func bildInBild() {
+        if window.styleMask.contains(.fullScreen) { return }
+        miniModus ? beendeMini() : starteMini()
+    }
+    func starteMini() {
+        vorMini = (window.frame, window.toolbar?.isVisible ?? true)
+        miniModus = true
+        window.toolbar?.isVisible = false
+        setzeLeiste()
+        window.styleMask.insert(.fullSizeContentView)
+        window.titlebarAppearsTransparent = true
+        for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { window.standardWindowButton(b)?.isHidden = true }
+        window.level = .floating
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        ziehFlaeche.isHidden = false
+        window.contentView?.layoutSubtreeIfNeeded()
+        let bereich = (window.screen ?? NSScreen.main)?.visibleFrame ?? .zero
+        let breite: CGFloat = 400
+        let rahmen = NSRect(x: bereich.maxX - breite - 20, y: bereich.minY + 20, width: breite, height: (breite * 9 / 16).rounded())
+        window.setFrame(rahmen, display: true, animate: true)
+        miniItem.state = .on
+    }
+    func beendeMini() {
+        miniModus = false
+        ziehFlaeche.isHidden = true
+        window.styleMask.remove(.fullSizeContentView)
+        window.titlebarAppearsTransparent = false
+        for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { window.standardWindowButton(b)?.isHidden = false }
+        window.collectionBehavior = [.fullScreenPrimary]
+        window.toolbar?.isVisible = vorMini?.senderleiste ?? true
+        setzeLeiste()
+        setzeVordergrund(immerOben)
+        window.contentView?.layoutSubtreeIfNeeded()
+        if let r = vorMini?.rahmen { window.setFrame(r, display: true, animate: true) } else { passeFensterAn() }
+        miniItem.state = .off
+    }
+
+    // MARK: Erinnerungen und Mitteilungen
+    var erinnerungen: [String: [String: Any]] {
+        get { (defaults.dictionary(forKey: "erinnerungen") as? [String: [String: Any]]) ?? [:] }
+        set { defaults.set(newValue, forKey: "erinnerungen") }
+    }
+    func hatErinnerung(_ id: Int) -> Bool { erinnerungen[String(id)] != nil }
+    func erinnerungUmschalten(id: Int, titel: String, kanal: String, start: Double, fertig: @escaping (String) -> Void) {
+        let zentrale = UNUserNotificationCenter.current()
+        let kennung = "erinnerung-\(id)"
+        if hatErinnerung(id) {
+            zentrale.removePendingNotificationRequests(withIdentifiers: [kennung])
+            erinnerungen[String(id)] = nil
+            fertig(L("Erinnerung entfernt"))
+            return
+        }
+        zentrale.requestAuthorization(options: [.alert, .sound]) { [weak self] erlaubt, _ in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                guard erlaubt else {
+                    fertig(L("Mitteilungen sind für Flimmerkiste ausgeschaltet – bitte in den Systemeinstellungen erlauben."))
+                    return
+                }
+                let df = DateFormatter(); df.dateFormat = "HH:mm"
+                let inhalt = UNMutableNotificationContent()
+                inhalt.title = LF("Gleich auf %@", kurzname(kanal))
+                inhalt.body = LF("%@ beginnt um %@.", titel, df.string(from: Date(timeIntervalSince1970: start)))
+                inhalt.sound = .default
+                inhalt.userInfo = ["kanal": kanal]
+                // zwei Minuten vor Beginn
+                let sekunden = max(1, start - 120 - Date().timeIntervalSince1970)
+                let anfrage = UNNotificationRequest(identifier: kennung, content: inhalt,
+                                                    trigger: UNTimeIntervalNotificationTrigger(timeInterval: sekunden, repeats: false))
+                zentrale.add(anfrage) { _ in }
+                var e = self.erinnerungen
+                e[String(id)] = ["start": start, "titel": titel, "kanal": kanal]
+                self.erinnerungen = e
+                fertig(LF("Erinnerung gesetzt: %@", titel))
+            }
+        }
+    }
+    func raeumeErinnerungenAuf() {
+        let jetzt = Date().timeIntervalSince1970
+        erinnerungen = erinnerungen.filter { (($0.value["start"] as? Double) ?? 0) > jetzt - 3600 }
+    }
+    // Klick auf eine Mitteilung: passenden Sender einschalten bzw. Aufnahmen öffnen
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let info = response.notification.request.content.userInfo
+        DispatchQueue.main.async {
+            NSApp.activate(ignoringOtherApps: true)
+            if let k = info["kanal"] as? String, let s = self.alleSender.first(where: { $0.tvhName == k }) {
+                self.spiele(s)
+                self.window.makeKeyAndOrderFront(nil)
+            } else if info["aufnahme"] != nil {
+                self.aufnahmenZeigen()
+            }
+        }
+        completionHandler()
+    }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
+    }
+    // Alle paar Minuten schauen, ob eine Aufnahme fertig geworden ist
+    func pruefeFertigeAufnahmen() {
+        guard !server.isEmpty, let url = URL(string: "\(server)/api/dvr/entry/grid_finished?limit=50&sort=stop_real&dir=DESC") else { return }
+        netz.dataTask(with: url) { [weak self] data, antwort, _ in
+            guard ((antwort as? HTTPURLResponse)?.statusCode ?? 0) == 200,
+                  let data = data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let eintraege = json["entries"] as? [[String: Any]] else { return }
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                let neu = eintraege.compactMap { e -> (String, String, String, Double)? in
+                    guard let u = e["uuid"] as? String else { return nil }
+                    let ende = (e["stop_real"] as? NSNumber)?.doubleValue ?? (e["stop"] as? NSNumber)?.doubleValue ?? 0
+                    return (u, (e["disp_title"] as? String) ?? "", (e["channelname"] as? String) ?? "", ende)
+                }
+                let bekannt = self.defaults.stringArray(forKey: "bekannteAufnahmen")
+                self.defaults.set(neu.map { $0.0 }, forKey: "bekannteAufnahmen")
+                guard let alt = bekannt.map(Set.init) else { return }      // erster Lauf: nur merken
+                let jetzt = Date().timeIntervalSince1970
+                let frisch = neu.filter { !alt.contains($0.0) && jetzt - $0.3 < 6 * 3600 }
+                guard !frisch.isEmpty else { return }
+                UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { erlaubt, _ in
+                    guard erlaubt else { return }
+                    for (uuid, titel, kanal, _) in frisch.prefix(5) {
+                        let inhalt = UNMutableNotificationContent()
+                        inhalt.title = L("Aufnahme fertig")
+                        inhalt.body = kanal.isEmpty ? titel : LF("%@ (%@)", titel, kurzname(kanal))
+                        inhalt.userInfo = ["aufnahme": uuid]
+                        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "fertig-\(uuid)", content: inhalt, trigger: nil)) { _ in }
+                    }
+                }
+                self.aufnahmenNeuLaden()
+            }
+        }.resume()
     }
 
     // MARK: Fenster immer passend zum 16:9-Bild (keine schwarzen Ränder)
-    var leistenHoehe: CGFloat { infoAn ? leisteH : 0 }
+    var leistenHoehe: CGFloat { infoAn && !miniModus ? leisteH : 0 }
     func zusatzHoehe() -> CGFloat {
         // Titelleiste + Senderleiste = Fensterhöhe minus Inhaltshöhe
         guard let cv = window.contentView else { return 0 }
@@ -1418,6 +2014,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         window.setFrame(f, display: true, animate: animiert)
     }
     @objc func umschaltenInfo() {
+        if miniModus { return }
         infoAn.toggle()
         setzeLeiste()
         infoItem.state = infoAn ? .on : .off
@@ -1427,13 +2024,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
 
     // MARK: Senderleiste
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.flexibleSpace, .senderWahl, .weitere, .vordergrund]
+        [.flexibleSpace, .senderWahl, .weitere, .bildInBild, .wachHalten, .vordergrund]
     }
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.senderWahl, .flexibleSpace, .weitere, .vordergrund]
+        [.senderWahl, .flexibleSpace, .weitere, .bildInBild, .wachHalten, .vordergrund]
     }
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
                  willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        if itemIdentifier == .wachHalten {
+            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+            wachKnopf.isBordered = false
+            wachKnopf.imagePosition = .imageOnly
+            wachKnopf.target = self
+            wachKnopf.action = #selector(umschaltenWachHalten)
+            zeigeWachHalten()
+            item.view = wachKnopf
+            item.label = L("Bildschirm wach halten")
+            item.visibilityPriority = .high
+            return item
+        }
+        if itemIdentifier == .bildInBild {
+            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+            pipKnopf.contentTintColor = .secondaryLabelColor
+            item.view = pipKnopf
+            item.label = L("Bild-in-Bild")
+            item.visibilityPriority = .high
+            return item
+        }
         if itemIdentifier == .vordergrund {
             let item = NSToolbarItem(itemIdentifier: itemIdentifier)
             item.view = obenKnopf
@@ -1483,14 +2100,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
             }
             var liste: [Sender] = []
             var name: String?
+            var logo = ""
             for zeile in text.components(separatedBy: .newlines) {
                 let z = zeile.trimmingCharacters(in: .whitespaces)
                 if z.hasPrefix("#EXTINF"), let komma = z.lastIndex(of: ",") {
                     name = String(z[z.index(after: komma)...])
+                    logo = ""
+                    if let r = z.range(of: "tvg-logo=\""), let ende = z[r.upperBound...].firstIndex(of: "\"") {
+                        logo = String(z[r.upperBound..<ende])
+                    }
                 } else if let n = name, z.hasPrefix("http"), let r = z.range(of: "channelid/") {
                     let kanal = String(z[r.upperBound...].prefix { $0.isNumber })
                     if !kanal.isEmpty {
-                        liste.append(Sender(id: "k" + kanal, name: n, tvhName: n, kanalID: kanal, taste: ""))
+                        liste.append(Sender(id: "k" + kanal, name: n, tvhName: n, kanalID: kanal, taste: "", logo: logo))
                     }
                     name = nil
                 }
@@ -1498,6 +2120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 self.kanaele = liste
+                self.ladeLogos()
                 // Erster Start: die ersten vier Sender des Servers als Favoriten
                 if self.defaults.array(forKey: "favoriten") == nil && !liste.isEmpty {
                     self.favoriten = Array(liste.prefix(4))
@@ -1516,10 +2139,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         p.removeAllItems()
         p.addItem(withTitle: L("Weitere"))          // Titel des Knopfs (bei Pull-down der erste Eintrag)
         for s in weitereSender {
-            p.addItem(withTitle: s.name)
-            p.lastItem?.representedObject = s.id
-            p.lastItem?.target = self
-            p.lastItem?.action = #selector(weitererGewaehlt(_:))
+            let item = NSMenuItem(title: s.name, action: #selector(weitererGewaehlt(_:)), keyEquivalent: "")
+            item.image = logo(s.kanalID, hoehe: 16)
+            item.representedObject = s.id
+            item.target = self
+            p.menu?.addItem(item)
         }
         p.isEnabled = !weitereSender.isEmpty
         markiereAuswahl()
@@ -1546,7 +2170,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         let fav = favoriten
         seg.segmentCount = fav.count
         for (i, f) in fav.enumerated() {
-            seg.setLabel(f.name, forSegment: i)
+            if logosAn, let bild = logo(f.kanalID, hoehe: 17) {
+                seg.setImage(bild, forSegment: i)
+                seg.setImageScaling(.scaleProportionallyDown, forSegment: i)
+                seg.setLabel("", forSegment: i)
+            } else {
+                seg.setImage(nil, forSegment: i)
+                seg.setLabel(f.name, forSegment: i)
+            }
+            seg.setToolTip(f.name, forSegment: i)
             seg.setWidth(0, forSegment: i)
         }
         seg.isHidden = fav.isEmpty
@@ -1585,7 +2217,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         for i in 0..<maxFavoriten {
             let pop = NSPopUpButton(frame: .zero, pullsDown: false)
             pop.addItem(withTitle: L("— leer —"))
-            for k in auswahl { pop.addItem(withTitle: k.tvhName); pop.lastItem?.representedObject = k.kanalID }
+            for k in auswahl {
+                let item = NSMenuItem(title: k.tvhName, action: nil, keyEquivalent: "")
+                item.representedObject = k.kanalID
+                pop.menu?.addItem(item)
+            }
             let feld = NSTextField(string: "")
             feld.placeholderString = L("Name in der Leiste")
             if i < fav.count {
@@ -1665,7 +2301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
     // MARK: Aktionen
     func setzeVordergrund(_ an: Bool) {
         immerOben = an
-        window.level = an ? .floating : .normal
+        window.level = an || miniModus ? .floating : .normal
         vordergrundItem?.state = an ? .on : .off
         obenKnopf.image = NSImage(systemSymbolName: an ? "pin.fill" : "pin", accessibilityDescription: L("Immer im Vordergrund"))
         obenKnopf.contentTintColor = an ? .controlAccentColor : .secondaryLabelColor
@@ -1716,8 +2352,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
                 let a = NSAlert()
                 a.messageText = LF("Flimmerkiste %@ ist da", neu)
                 var text = LF("Du hast Version %@.", jetzt)
-                // erste Zeilen der Release-Notizen ohne Markdown-Zeichen
-                let kurz = notizen.components(separatedBy: .newlines)
+                // erste Zeilen aus „Was ist neu“ ohne Markdown-Zeichen
+                var zeilen = notizen.components(separatedBy: .newlines)
+                if let i = zeilen.firstIndex(where: { $0.contains("Was ist neu") }) { zeilen = Array(zeilen[(i + 1)...]) }
+                let kurz = zeilen
                     .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "#*-> ").union(.whitespaces)) }
                     .filter { !$0.isEmpty && !$0.hasPrefix("Flimmerkiste \(neu)") }
                     .prefix(3).joined(separator: "\n")
@@ -1729,7 +2367,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
                 self.zeigeHinweis(a) { antwort in
                     switch antwort {
                     case .alertFirstButtonReturn:
-                        if let u = URL(string: seite) { NSWorkspace.shared.open(u) }
+                        // nur Seiten auf github.com öffnen
+                        let ziel = seite.hasPrefix("https://github.com/") ? seite : "\(githubURL)/releases/latest"
+                        if let u = URL(string: ziel) { NSWorkspace.shared.open(u) }
                     case .alertThirdButtonReturn:
                         self.defaults.set(neu, forKey: "updateUebersprungen")
                     default: break
@@ -1758,7 +2398,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         NSLog("Update: zeige Hinweis „%@“ (Fenster sichtbar: %d, Blatt offen: %d)", a.messageText,
               window.isVisible ? 1 : 0, window.attachedSheet == nil ? 0 : 1)
         NSApp.activate(ignoringOtherApps: true)
-        if window.isVisible && window.attachedSheet == nil && !window.styleMask.contains(.fullScreen) {
+        if window.isVisible && window.attachedSheet == nil && !window.styleMask.contains(.fullScreen) && !miniModus {
             window.makeKeyAndOrderFront(nil)
             a.beginSheetModal(for: window, completionHandler: fertig)
         } else {
@@ -1784,6 +2424,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         let t = NSMutableAttributedString()
         t.append(NSAttributedString(string: L("Live-TV vom eigenen tvheadend-Server – mit Favoriten, Programminfo und 30 Minuten Timeshift.\n"), attributes: normal))
         t.append(link(githubURL.replacingOccurrences(of: "https://", with: ""), githubURL))
+        t.append(NSAttributedString(string: "\n", attributes: normal))
+        t.append(link(autorMail, "mailto:\(autorMail)"))
         t.append(NSAttributedString(string: "\n\nServer: \(server.isEmpty ? L("nicht eingestellt") : server)\n", attributes: grau))
         t.append(NSAttributedString(string: LF("Sender: %ld  ·  Favoriten: %ld\n", kanaele.count, favoriten.count), attributes: grau))
         t.append(NSAttributedString(string: L("Wiedergabe mit "), attributes: grau))
@@ -1833,11 +2475,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         defaults.set(name.stringValue.trimmingCharacters(in: .whitespaces), forKey: "benutzer")
         Schluesselbund.schreiben(pw.stringValue)
         if serverNeu {
-            // anderer Server: Kanäle passen nicht mehr
+            // anderer Server: Kanäle und Logos passen nicht mehr
             defaults.removeObject(forKey: "favoriten")
             defaults.removeObject(forKey: "senderKanal")
+            defaults.removeObject(forKey: "bekannteAufnahmen")
+            kanaele = []
+            logos = [:]
+            logosLaden = []
+            favoritenGeaendert()
         }
         player.stop()
+        puffer.stoppe()                       // alten Stream nicht im Hintergrund weiterladen
         startAusstehend = true
         zeige(LF("Verbinde mit %@ …", neu))
         ladePlaylist { [weak self] ok in
@@ -1904,6 +2552,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         aufholItem = NSMenuItem(title: L("Aufholen (1,5×)"), action: #selector(aufholenUmschalten), keyEquivalent: "j")
         wieder.addItem(aufholItem)
         wieder.addItem(withTitle: L("Zurück zu live"), action: #selector(zuLive), keyEquivalent: "l")
+        wieder.addItem(withTitle: L("Aufnahme von vorn"), action: #selector(aufnahmeVonVorn), keyEquivalent: "")
         wieder.addItem(.separator())
         for (titel, aktion) in [
             (L("10 s zurück  (←)"), #selector(zurueck10)),
@@ -1928,6 +2577,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         tonMenu.addItem(lauterItem)
         tonMenu.addItem(leiserItem)
         tonMenu.addItem(stummItem)
+        tonMenu.addItem(.separator())
+        let spurItem = NSMenuItem(title: L("Tonspur"), action: nil, keyEquivalent: "")
+        tonspurMenue.delegate = self
+        spurItem.submenu = tonspurMenue
+        tonMenu.addItem(spurItem)
+        let utItem = NSMenuItem(title: L("Untertitel"), action: nil, keyEquivalent: "")
+        untertitelMenue.delegate = self
+        utItem.submenu = untertitelMenue
+        tonMenu.addItem(utItem)
         tonItem.submenu = tonMenu
         haupt.addItem(tonItem)
 
@@ -1942,6 +2600,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         infoItem.keyEquivalentModifierMask = [.command, .option]
         infoItem.state = infoAn ? .on : .off
         ansicht.addItem(infoItem)
+        logosItem = NSMenuItem(title: L("Senderlogos in der Leiste"), action: #selector(umschaltenLogos), keyEquivalent: "")
+        logosItem.state = logosAn ? .on : .off
+        ansicht.addItem(logosItem)
+        wachItem = NSMenuItem(title: L("Bildschirm wach halten"), action: #selector(umschaltenWachHalten), keyEquivalent: "")
+        wachItem.state = wachHalten ? .on : .off
+        ansicht.addItem(wachItem)
+        miniItem = NSMenuItem(title: L("Bild-in-Bild"), action: #selector(bildInBild), keyEquivalent: "p")
+        miniItem.keyEquivalentModifierMask = [.command, .option]
+        ansicht.addItem(miniItem)
         ansicht.addItem(withTitle: L("Neu verbinden"), action: #selector(neuLaden), keyEquivalent: "r")
         ansicht.addItem(.separator())
         for (titel, breite, taste) in [(L("Klein (480 px)"), 480, "1"), (L("Mittel (800 px)"), 800, "2"), (L("Groß (1280 px)"), 1280, "3")] {

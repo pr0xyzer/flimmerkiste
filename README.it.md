@@ -21,6 +21,8 @@
 - Cerca, riproduci ed elimina le registrazioni completate e programmate
 - Timeshift: pausa, riavvolgi e recupera la diretta a velocità 1,5×
 - Riproduzione con VLCKit: MPEG-2, H.264 e Dolby funzionano senza transcodifica
+- Scelta di traccia audio e sottotitoli, tasti multimediali, loghi dei canali; lo schermo resta acceso durante la visione
+- Picture in picture (⌥⌘P), ricerca in tutta la guida, promemoria prima dell'inizio di un programma
 - Controllo automatico degli aggiornamenti
 
 ## Download
@@ -46,4 +48,4 @@ I testi si trovano in `Sprachen/it.json`: a sinistra l'originale tedesco, a dest
 
 ## Licenza
 
-Flimmerkiste © 2026 Mara – [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.it): puoi usarla, modificarla e condividerla citando l'autrice, ma non a scopo commerciale. Riproduzione con [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1).
+Flimmerkiste © 2026 Mara ([mail@mara-schaefer.com](mailto:mail@mara-schaefer.com)) – [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.it): puoi usarla, modificarla e condividerla citando l'autrice, ma non a scopo commerciale. Riproduzione con [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1).

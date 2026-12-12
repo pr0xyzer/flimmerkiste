@@ -16,6 +16,12 @@
 - **Favourites:** Up to 6 channels in the top bar, freely chosen and with your own short names (“HD” is dropped automatically). All other channels are under **“More”** on the right.
 - **Programme info:** The info bar at the bottom shows the current programme's title, airtime, time left and what's on next. A thin line at the top of the bar shows the progress of the programme.
 - **Timeshift:** The app buffers the last 30 minutes of the current channel on your Mac. You can pause, rewind, fast-forward and catch up to live at 1.5× speed.
+- **Audio track and subtitles:** Choose original audio, audio description or Dolby and subtitles via the speech bubble icon at the bottom right or the *Sound* menu.
+- **Media keys:** The play/pause key, AirPods and Control Center control the app, which also shows channel, programme and logo there.
+- **Channel logos** from tvheadend in the bar, the “More” menu and the guide (can be turned off under *View*).
+- **No screen saver:** The screen stays on while something is playing. Can be turned off with the cup ☕ at the top right.
+- **Picture in picture** (⌥⌘P): The picture floats small and without bars above all windows. Drag to move it, scroll to change the volume, double-click to get the large window back.
+- **Reminders and notifications:** Mark a programme in the guide and get a notification two minutes before it starts. Finished recordings are announced too.
 - **Volume:** Slider at the bottom right, up to 150 %. The volume is kept when you switch channels or restart the app.
 - **Window:** The picture is always 16:9, without black bars. The window can stay on top, and there are three fixed sizes plus full screen.
 - **Reliable:** If the connection to tvheadend drops, the app reconnects by itself and keeps the buffer.
@@ -82,6 +88,8 @@ You can change the settings at any time with **⌘,**. With a different server, 
 - Below you see the time, length and description of the selected programme.
 - **Record** (⌘R) schedules the programme in tvheadend. If it is already scheduled, the button becomes **Delete recording**, and while it is recording, **Stop recording**.
 - **Record series** creates a series recording in tvheadend: every episode on this channel is recorded.
+- Top right you can **search the whole guide** across all channels and days. Results show date and channel and can be recorded directly.
+- **Remind me** sends a notification two minutes before the start; clicking it switches to the channel. The list then shows **🔔 reminder**.
 - **Watch** or a double-click switches to the channel.
 - In the list, **● scheduled** and **● recording** show what will be recorded.
 
@@ -92,6 +100,7 @@ You can change the settings at any time with **⌘,**. With a different server, 
 - The bottom bar shows **▶︎ RECORDING** in orange, plus channel, date and position, e.g. “12:34 / 45:00”.
 - Space, ← / → and ⇧← / ⇧→ work just like with live TV, ⌘J plays at 1.5× speed.
 - **⌘L**, a click on “RECORDING” or on a channel at the top takes you back to live TV.
+- The first column shows **✓** for watched and the progress in **%** for started recordings. Started ones resume where you left off; *Playback → Play recording from the start* starts over. Right-click to mark as watched or unwatched. The status is also saved in tvheadend, so Kodi sees it too.
 - **Delete …** permanently removes a finished recording from the server, cancels a scheduled one or stops a running one. The app always asks first.
 
 ## Timeshift
@@ -156,6 +165,7 @@ defaults write io.github.flimmerkiste AppleLanguages '(fr)'   # undo: defaults d
 | ⌘T | always on top |
 | ⌥⌘T | show / hide channel bar |
 | ⌥⌘I | show / hide info bar |
+| ⌥⌘P | picture in picture |
 | ⌘1 / ⌘2 / ⌘3 | window size small (480 px) / medium (800 px) / large (1280 px) |
 | ⌃⌘F | full screen |
 | ⌘, | server settings |
@@ -193,6 +203,6 @@ Version, server connection and number of channels are shown under **Flimmerkiste
 
 ## Licences
 
-- **Flimmerkiste** © 2026 Mara is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (see `LICENSE`). You may copy, modify and share the code as long as you credit Mara as the author and don't use it commercially.
+- **Flimmerkiste** © 2026 Mara ([mail@mara-schaefer.com](mailto:mail@mara-schaefer.com)) is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (see `LICENSE`). You may copy, modify and share the code as long as you credit Mara as the author and don't use it commercially.
 - Playback with [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1). VLCKit is not included in the repository; `bauen.sh` downloads it directly from VideoLAN.
 - Channels and EPG come from [tvheadend](https://tvheadend.org).

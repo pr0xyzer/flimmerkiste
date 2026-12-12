@@ -21,6 +21,8 @@
 - Parcourir, lire et supprimer les enregistrements terminés et programmés
 - Timeshift : pause, retour en arrière et rattrapage du direct en vitesse 1,5×
 - Lecture avec VLCKit : MPEG-2, H.264 et Dolby fonctionnent sans transcodage
+- Choix de la piste audio et des sous-titres, touches multimédia, logos des chaînes ; l'écran reste allumé pendant la lecture
+- Image dans l'image (⌥⌘P), recherche dans tout le guide, rappels avant le début d'une émission
 - Vérification automatique des mises à jour
 
 ## Télécharger
@@ -46,4 +48,4 @@ Les textes se trouvent dans `Sprachen/fr.json` : à gauche l'original allemand, 
 
 ## Licence
 
-Flimmerkiste © 2026 Mara – [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.fr) : utilisation, modification et partage autorisés en citant l'autrice, sans usage commercial. Lecture avec [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1).
+Flimmerkiste © 2026 Mara ([mail@mara-schaefer.com](mailto:mail@mara-schaefer.com)) – [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.fr) : utilisation, modification et partage autorisés en citant l'autrice, sans usage commercial. Lecture avec [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1).

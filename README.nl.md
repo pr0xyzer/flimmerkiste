@@ -21,6 +21,8 @@
 - Opnames (klaar en gepland) doorzoeken, afspelen en verwijderen
 - Timeshift: pauzeren, terugspoelen en met 1,5× snelheid live inhalen
 - Afspelen met VLCKit: MPEG-2, H.264 en Dolby werken zonder transcoderen
+- Audiospoor en ondertiteling kiezen, mediatoetsen, zenderlogo's; het scherm blijft aan tijdens het kijken
+- Beeld-in-beeld (⌥⌘P), zoeken in de hele gids, herinneringen voordat een programma begint
 - Automatische controle op updates
 
 ## Downloaden
@@ -46,4 +48,4 @@ De teksten staan in `Sprachen/nl.json`: links het Duitse origineel, rechts het N
 
 ## Licentie
 
-Flimmerkiste © 2026 Mara – [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.nl): gebruiken, aanpassen en delen mag met naamsvermelding, niet commercieel. Afspelen met [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1).
+Flimmerkiste © 2026 Mara ([mail@mara-schaefer.com](mailto:mail@mara-schaefer.com)) – [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.nl): gebruiken, aanpassen en delen mag met naamsvermelding, niet commercieel. Afspelen met [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1).

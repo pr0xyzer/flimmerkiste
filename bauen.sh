@@ -43,7 +43,7 @@ TEILE=()
 for A in $ARCHS; do
   echo "Kompiliere für $A …"
   swiftc -O -target "$A-apple-macos13.0" -o "flimmerkiste-$A" main.swift \
-    -F Frameworks -framework VLCKit -framework Cocoa \
+    -F Frameworks -framework VLCKit -framework Cocoa -framework MediaPlayer \
     -import-objc-header bruecke.h \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks
   TEILE+=("flimmerkiste-$A")

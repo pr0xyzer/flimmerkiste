@@ -10,11 +10,11 @@
     <key>CFBundleName</key><string>Flimmerkiste</string>
     <key>CFBundleDisplayName</key><string>Flimmerkiste</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.5</string>
-    <key>CFBundleVersion</key><string>6</string>
+    <key>CFBundleShortVersionString</key><string>1.6</string>
+    <key>CFBundleVersion</key><string>7</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSHumanReadableCopyright</key><string>© 2026 Mara – CC BY-NC 4.0</string>
+    <key>NSHumanReadableCopyright</key><string>© 2026 Mara (mail@mara-schaefer.com) – CC BY-NC 4.0</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSLocalNetworkUsageDescription</key><string>Flimmerkiste holt das Fernsehbild von deinem tvheadend-Server.</string>
     <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
