@@ -4,7 +4,7 @@
 
 <p align="center">Kleine Mac-App für Live-TV vom eigenen <b>tvheadend</b>-Server – mit Favoriten, Programminfo und 30 Minuten Timeshift.</p>
 
-<p align="center">🇬🇧 <a href="README.en.md">English version</a></p>
+<p align="center">🇩🇪 <a href="README.md">Deutsch</a> · 🇬🇧 <a href="README.en.md">English</a> · 🇫🇷 <a href="README.fr.md">Français</a> · 🇳🇱 <a href="README.nl.md">Nederlands</a> · 🇮🇹 <a href="README.it.md">Italiano</a> · 🇪🇸 <a href="README.es.md">Español</a> · 🇵🇱 <a href="README.pl.md">Polski</a></p>
 
 <p align="center"><img src="screenshot.png" width="720" alt="Flimmerkiste mit Senderleiste, Infoleiste und Timeshift"></p>
 
@@ -178,7 +178,7 @@ defaults write io.github.flimmerkiste AppleLanguages '(fr)'   # zurück: default
 | `Info.plist` | App-Name, Version, Netzwerk-Berechtigungen |
 | `Sprachen/` | Übersetzungen der App, eine JSON-Datei pro Sprache |
 | `*.lproj` | Texte für macOS selbst je Sprache (Netzwerk-Hinweis, System-Menüs) |
-| `README.en.md` | diese Seite auf Englisch |
+| `README.*.md` | diese Seite auf Englisch (vollständig) sowie Französisch, Niederländisch, Italienisch, Spanisch und Polnisch (Kurzfassung) |
 | `bruecke.h` | Verbindung zwischen Swift und VLCKit |
 | `CHANGELOG.md` | Änderungen je Version |
 | `icon.png` | App-Icon (1024 × 1024) |

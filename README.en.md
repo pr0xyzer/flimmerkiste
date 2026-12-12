@@ -4,7 +4,7 @@
 
 <p align="center">A small Mac app for live TV from your own <b>tvheadend</b> server – with favourites, programme info and 30 minutes of timeshift.</p>
 
-<p align="center">🇩🇪 <a href="README.md">Deutsche Version</a></p>
+<p align="center">🇩🇪 <a href="README.md">Deutsch</a> · 🇬🇧 <a href="README.en.md">English</a> · 🇫🇷 <a href="README.fr.md">Français</a> · 🇳🇱 <a href="README.nl.md">Nederlands</a> · 🇮🇹 <a href="README.it.md">Italiano</a> · 🇪🇸 <a href="README.es.md">Español</a> · 🇵🇱 <a href="README.pl.md">Polski</a></p>
 
 <p align="center"><img src="screenshot.png" width="720" alt="Flimmerkiste with channel bar, info bar and timeshift"></p>
 
@@ -175,6 +175,7 @@ defaults write io.github.flimmerkiste AppleLanguages '(fr)'   # undo: defaults d
 | File | Contents |
 |---|---|
 | `main.swift` | the whole app |
+| `README.*.md` | this page in German and English (full) and in French, Dutch, Italian, Spanish and Polish (short) |
 | `bauen.sh` | build script (downloads VLCKit, compiles, creates the icon, installs the app) |
 | `Info.plist` | app name, version, network permissions |
 | `Sprachen/` | the app's translations, one JSON file per language |
