@@ -1,0 +1,3 @@
+/* English texts for macOS (permission prompt, About window) */
+"NSLocalNetworkUsageDescription" = "Flimmerkiste gets the TV picture from your tvheadend server.";
+"NSHumanReadableCopyright" = "© 2026 Mara – CC BY-NC 4.0";

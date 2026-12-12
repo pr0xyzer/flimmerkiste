@@ -1,0 +1,9 @@
+# VLCKit wird von bauen.sh heruntergeladen
+Frameworks/
+# gebaute App
+*.app
+.DS_Store
+# Hochlade-Skript bleibt lokal
+github-hochladen.sh
+release.sh
+*.zip
