@@ -12,8 +12,11 @@
 - Neu: Mitteilung, wenn eine **Aufnahme fertig** ist (solange die App läuft)
 - Neu: **Gesehen und angefangen** – die Aufnahmen-Liste zeigt ✓ für gesehene und den Fortschritt in % für angefangene Aufnahmen; angefangene laufen dort weiter, wo du aufgehört hast. Der Stand wird auch in tvheadend gespeichert, sodass Kodi ihn ebenfalls sieht. Rechtsklick markiert als gesehen oder ungesehen, *Wiedergabe → Aufnahme von vorn* startet neu
 
+- Neues, ruhigeres **App-Icon**, das auf hellem und dunklem Hintergrund gut aussieht
+
 **Fehlerbehebungen**
 
+- **Die Update-Prüfung hat nie angeschlagen:** Das Hochlade-Skript hatte beim Eintragen des GitHub-Namens versehentlich auch eine Prüfung in der App verändert. Ab 1.6 meldet die App neue Versionen wieder zuverlässig
 - Ein geändertes tvheadend-Passwort gilt jetzt sofort und nicht erst nach einem Neustart der App
 - Gewählte Tonspur und Untertitel bleiben beim Spulen im Timeshift erhalten
 - Nach dem Ruhezustand des Macs verbindet sich die App sauber neu, statt hängen zu bleiben

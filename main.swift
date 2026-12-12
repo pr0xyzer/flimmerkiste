@@ -2314,7 +2314,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
     func pruefeUpdate(stumm: Bool) {
         // "https://github.com/NAME/REPO" → "NAME/REPO"
         let repo = githubURL.replacingOccurrences(of: "https://github.com/", with: "")
-        guard !repo.contains("pr0xyzer"),
+        guard !repo.contains("DEIN-" + "NAME"),     // getrennt geschrieben, damit das Hochlade-Skript es nicht ersetzt
               let url = URL(string: "https://api.github.com/repos/\(repo)/releases/latest") else {
             NSLog("Update: keine gültige GitHub-Adresse (%@)", githubURL); return
         }
