@@ -15,6 +15,7 @@
 - **Lautstärke:** Regler unten rechts, bis 150 %. Die Lautstärke bleibt beim Senderwechsel und Neustart erhalten.
 - **Fenster:** Das Bild ist immer 16:9, ohne schwarze Ränder. Das Fenster kann immer im Vordergrund bleiben, drei feste Größen und Vollbild gibt es auch.
 - **Stabil:** Bricht die Verbindung zu tvheadend ab, verbindet sich die App von selbst neu. Der Puffer bleibt dabei erhalten.
+- **Aufnahmen:** Alle fertigen Aufnahmen aus tvheadend durchsuchen und abspielen, mit Pause, Spulen und 1,5-facher Geschwindigkeit.
 - **Updates:** Einmal am Tag schaut die App still nach, ob es auf GitHub eine neue Version gibt, und meldet sich nur dann. Von Hand geht das über *Flimmerkiste → Nach Updates suchen …*
 - **Bild und Ton:** Die Wiedergabe läuft über VLCKit. Damit klappen alle üblichen Sat-, Kabel- und DVB-T-Formate, auch MPEG-2 (SD), H.264 (HD) und Dolby-Ton.
 
@@ -68,6 +69,14 @@ Die Einstellungen lassen sich jederzeit mit **⌘,** ändern. Bei einem anderen 
 - **⌘D** fügt den gerade laufenden Sender hinten an.
 - Über das Sender-Menü oder per Rechtsklick lässt sich der aktuelle Sender aus den Favoriten entfernen.
 
+## Aufnahmen
+
+Über *Sender → Aufnahmen …* (**⌘⇧A**) öffnet sich eine Liste aller fertigen Aufnahmen deines tvheadend-Servers, die neuesten oben. Oben kannst du nach Titel, Untertitel oder Sender suchen. Mit einem Doppelklick oder **Abspielen** startet die Aufnahme im Hauptfenster.
+
+- Unten steht **▶︎ AUFNAHME** in Orange, daneben Sender, Datum und die Position, z. B. „12:34 / 45:00“.
+- Leertaste, ← / → und ⇧← / ⇧→ funktionieren wie beim Live-Fernsehen, ⌘J spielt 1,5-mal so schnell ab.
+- Mit **⌘L**, einem Klick auf „AUFNAHME“ oder einem Sender oben geht es zurück zum Live-Fernsehen.
+
 ## Timeshift
 
 Unten links zeigt die Infoleiste **● LIVE** in Rot. Bist du zeitversetzt, steht dort der Rückstand, z. B. **⏸ −2:15** (angehalten), **↺ −2:15** (zeitversetzt) oder **⏩ −2:15** (holt auf). Ein Klick darauf springt zurück zu live. Fährst du mit der Maus darüber, siehst du, wie viele Minuten schon im Puffer sind.
@@ -84,6 +93,7 @@ Unten links zeigt die Infoleiste **● LIVE** in Rot. Bist du zeitversetzt, steh
 |---|---|
 | ⌥⌘1 – ⌥⌘6 | Favorit 1 – 6 |
 | ⌘↓ / ⌘↑ | nächster / voriger Sender (Favoriten, dann „Weitere“) |
+| ⌘⇧A | Aufnahmen |
 | ⌘E | Favoriten bearbeiten |
 | ⌘D | aktuellen Sender zu Favoriten |
 
@@ -122,6 +132,7 @@ Unten links zeigt die Infoleiste **● LIVE** in Rot. Bist du zeitversetzt, steh
 - **„Keine Sender gefunden“:** Adresse, Port oder Zugangsdaten stimmen nicht. Zum Testen `http://SERVER:9981/playlist/channels.m3u` im Browser öffnen, dort muss eine Senderliste erscheinen.
 - **Keine Programminfo unten:** Der verwendete tvheadend-Benutzer darf das EPG nicht lesen. In tvheadend unter *Konfiguration → Benutzer → Zugriffseinträge* den Zugriff auf die Weboberfläche bzw. das EPG erlauben.
 - **Frage nach dem Schlüsselbund nach dem Bauen:** Das ist normal, weil die App bei jedem Bauen neu signiert wird. Einfach „Immer erlauben“ wählen.
+- **Keine Aufnahmen zu sehen:** Der tvheadend-Benutzer braucht in den *Zugriffseinträgen* das Recht für Aufnahmen (Videorekorder/DVR).
 - **Im Vollbild schmale Ränder:** Viele Mac-Bildschirme haben 16:10 statt 16:9.
 - **Altes Icon im Dock:** alte App aus dem Dock entfernen und die Flimmerkiste aus den Programmen neu hineinziehen.
 

@@ -279,13 +279,42 @@ final class Puffer: NSObject, URLSessionDataDelegate {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSWindowDelegate, VLCMediaPlayerDelegate {
+// Eine fertige Aufnahme aus tvheadend
+struct Aufnahme {
+    let uuid: String
+    let titel: String
+    let untertitel: String
+    let sender: String
+    let start: Double
+    let ende: Double
+    var dauer: Double { max(0, ende - start) }
+    var url: URL? { URL(string: "\(server)/dvrfile/\(uuid)") }
+    var urlMitAnmeldung: URL? {
+        guard let u = url else { return nil }
+        guard !benutzer.isEmpty, var c = URLComponents(url: u, resolvingAgainstBaseURL: false) else { return u }
+        c.user = benutzer
+        c.password = Schluesselbund.lesen()
+        return c.url ?? u
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSWindowDelegate, VLCMediaPlayerDelegate,
+                         NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
     var window: NSWindow!
     let videoView = NSView()
     let player = VLCMediaPlayer()
     var segment: NSSegmentedControl?
     var weitereMenue: NSPopUpButton?
     var kanaele: [Sender] = []
+    // Aufnahmen
+    var aufnahme: Aufnahme?               // gesetzt, solange eine Aufnahme läuft
+    var aufnahmeMedia: VLCMedia?
+    var aufnahmen: [Aufnahme] = []
+    var aufnahmenGefiltert: [Aufnahme] = []
+    var aufnahmenFenster: NSPanel?
+    var aufnahmenTabelle: NSTableView?
+    var aufnahmenSuche: NSSearchField?
+    var aufnahmenStatus: NSTextField?
     var startAusstehend = false           // alle Kanäle aus der tvheadend-Playlist
     var senderMenu = NSMenu(title: "Sender")
     var favoriten: [Sender] {
@@ -452,6 +481,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
             return
         }
         sender = s
+        aufnahme = nil
         player.stop()
         puffer.starte(s.url)
         spieleAb(sekundenZurueck: 0)
@@ -483,6 +513,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
     func mediaPlayerStateChanged(_ aNotification: Notification) {
         let st = player.state
         if st == .playing || st == .buffering { wendeLautstaerkeAn() }
+        if aufnahme != nil {
+            if st == .ended { pausiert = true; zeigeVersatz() }
+            if st == .error { zeige("⚠︎ Aufnahme lässt sich nicht abspielen") }
+            return
+        }
         if st == .error || st == .ended {
             guard !neuVersuchGeplant else { return }
             neuVersuchGeplant = true
@@ -501,14 +536,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         pausiert.toggle()
         zeigeVersatz()
     }
-    @objc func zuLive() { spieleAb(sekundenZurueck: 0) }
+    @objc func zuLive() {
+        if aufnahme != nil { aufnahmeMedia = nil; spiele(sender); return }
+        spieleAb(sekundenZurueck: 0)
+    }
     @objc func aufholenUmschalten() {
+        if aufnahme != nil {                     // bei Aufnahmen: einfach schneller abspielen
+            aufholen.toggle()
+            player.rate = aufholen ? 1.5 : 1
+            zeigeVersatz()
+            return
+        }
         guard !pausiert, puffer.status().versatz > liveGrenze else { return }
         aufholen.toggle()
         player.rate = aufholen ? 1.5 : 1
         zeigeVersatz()
     }
     func springe(_ sekunden: Double) {
+        if aufnahme != nil {
+            if sekunden > 0 { player.jumpForward(Int32(sekunden)) } else { player.jumpBackward(Int32(-sekunden)) }
+            zeigeVersatz()
+            return
+        }
         let st = puffer.status()
         let ziel = min(st.puffer, max(0, st.versatz - sekunden))
         if ziel < liveGrenze { zuLive() } else { spieleAb(sekundenZurueck: ziel) }
@@ -518,6 +567,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
     @objc func zurueck60() { springe(-60) }
     @objc func vor60() { springe(60) }
     func tsTakt() {
+        if aufnahme != nil { zeigeVersatz(); zeigeFortschritt(); return }
         if aufholen && puffer.status().versatz <= liveGrenze { aufholen = false; player.rate = 1 }
         zeigeVersatz()
     }
@@ -525,7 +575,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         let st = puffer.status()
         let attr: [NSAttributedString.Key: Any]
         let text: String
-        if st.versatz <= liveGrenze && !pausiert {
+        if aufnahme != nil {
+            text = (pausiert ? "⏸" : (aufholen ? "⏩" : "▶︎")) + " AUFNAHME"
+            attr = [.foregroundColor: NSColor.systemOrange, .font: NSFont.boldSystemFont(ofSize: 10)]
+        } else if st.versatz <= liveGrenze && !pausiert {
             text = "● LIVE"
             attr = [.foregroundColor: NSColor.systemRed, .font: NSFont.boldSystemFont(ofSize: 10)]
         } else {
@@ -540,7 +593,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
                                    accessibilityDescription: pausiert ? "Weiter" : "Pause")
         pauseKnopf.toolTip = pausiert ? "Weiter (Leertaste)" : "Pause (Leertaste)"
         let min = Int(st.puffer / 60)
-        liveKnopf.toolTip = "Zurück zu live (⌘L) – Puffer: \(min) min"
+        liveKnopf.toolTip = aufnahme != nil ? "Zurück zum Live-Fernsehen (⌘L)" : "Zurück zu live (⌘L) – Puffer: \(min) min"
         pauseItem?.title = pausiert ? "Weiter  (Leertaste)" : "Pause  (Leertaste)"
         aufholItem?.state = aufholen ? .on : .off
     }
@@ -568,6 +621,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
 
     // MARK: Was läuft gerade (tvheadend-EPG)
     func ladeEPG() {
+        guard aufnahme == nil else { return }
         let s = sender
         guard var c = URLComponents(string: "\(server)/api/epg/events/grid") else { return }
         c.queryItems = [URLQueryItem(name: "channel", value: s.tvhName), URLQueryItem(name: "limit", value: "3")]
@@ -595,7 +649,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
                 danach = naechste
             }
             DispatchQueue.main.async {
-                guard let self = self, self.sender.id == s.id else { return }
+                guard let self = self, self.sender.id == s.id, self.aufnahme == nil else { return }
                 self.sendungStart = start
                 self.sendungEnde = ende
                 self.zeige(titel, zeit: zeit, danach: danach, tip: (e["subtitle"] as? String) ?? titel)
@@ -611,6 +665,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         zeigeFortschritt()
     }
     func zeigeFortschritt() {
+        if let a = aufnahme {
+            // Aufnahme: Position / Gesamtlänge
+            let laenge = Double(aufnahmeMedia?.length.intValue ?? 0) / 1000
+            let gesamt = laenge > 0 ? laenge : a.dauer
+            let pos = Double(player.position) * gesamt
+            fuellBreite?.constant = gesamt > 0 ? (infoLeiste.bounds.width * CGFloat(max(0, min(1, pos / gesamt)))).rounded() : 0
+            let f = DateFormatter(); f.dateFormat = "dd.MM.yy HH:mm"
+            var teile = [a.sender, f.string(from: Date(timeIntervalSince1970: a.start)), "\(dauerText(pos)) / \(dauerText(gesamt))"]
+            if !a.untertitel.isEmpty { teile.insert(a.untertitel, at: 0) }
+            zeitLabel.stringValue = teile.filter { !$0.isEmpty }.joined(separator: "  ·  ")
+            return
+        }
         let jetzt = Date().timeIntervalSince1970
         var teile: [String] = []
         if !zeitText.isEmpty { teile.append(zeitText) }
@@ -626,6 +692,180 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         zeitLabel.stringValue = teile.joined(separator: "  ·  ")
     }
     func windowDidResize(_ notification: Notification) { zeigeFortschritt() }
+    func dauerText(_ s: Double) -> String {
+        let t = Int(max(0, s))
+        return t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60)
+    }
+
+    // MARK: Aufnahmen aus tvheadend
+    @objc func aufnahmenZeigen() {
+        if aufnahmenFenster == nil { baueAufnahmenFenster() }
+        aufnahmenFenster?.makeKeyAndOrderFront(nil)
+        ladeAufnahmen()
+    }
+    func baueAufnahmenFenster() {
+        let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 620, height: 420),
+                        styleMask: [.titled, .closable, .resizable, .utilityWindow], backing: .buffered, defer: false)
+        p.title = "Aufnahmen"
+        p.isFloatingPanel = true
+        p.hidesOnDeactivate = false
+        p.setFrameAutosaveName("FlimmerkisteAufnahmen")
+        p.minSize = NSSize(width: 420, height: 240)
+
+        let suche = NSSearchField()
+        suche.placeholderString = "Aufnahmen durchsuchen"
+        suche.delegate = self
+        suche.translatesAutoresizingMaskIntoConstraints = false
+
+        let tabelle = NSTableView()
+        tabelle.usesAlternatingRowBackgroundColors = true
+        tabelle.style = .inset
+        tabelle.rowHeight = 22
+        tabelle.allowsMultipleSelection = false
+        for (id, titel, breite) in [("titel", "Titel", 280.0), ("sender", "Sender", 120.0), ("datum", "Datum", 110.0), ("dauer", "Dauer", 60.0)] {
+            let spalte = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(id))
+            spalte.title = titel
+            spalte.width = CGFloat(breite)
+            tabelle.addTableColumn(spalte)
+        }
+        tabelle.dataSource = self
+        tabelle.delegate = self
+        tabelle.target = self
+        tabelle.doubleAction = #selector(aufnahmeDoppelklick)
+
+        let scroll = NSScrollView()
+        scroll.documentView = tabelle
+        scroll.hasVerticalScroller = true
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+
+        let status = NSTextField(labelWithString: "")
+        status.font = NSFont.systemFont(ofSize: 11)
+        status.textColor = .secondaryLabelColor
+        status.translatesAutoresizingMaskIntoConstraints = false
+
+        let abspielen = NSButton(title: "Abspielen", target: self, action: #selector(aufnahmeDoppelklick))
+        abspielen.keyEquivalent = "\r"
+        abspielen.translatesAutoresizingMaskIntoConstraints = false
+        let neu = NSButton(title: "Aktualisieren", target: self, action: #selector(ladeAufnahmenKnopf))
+        neu.translatesAutoresizingMaskIntoConstraints = false
+
+        let v = NSView()
+        for x in [suche, scroll, status, abspielen, neu] as [NSView] { v.addSubview(x) }
+        NSLayoutConstraint.activate([
+            suche.topAnchor.constraint(equalTo: v.topAnchor, constant: 10),
+            suche.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 12),
+            suche.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -12),
+            scroll.topAnchor.constraint(equalTo: suche.bottomAnchor, constant: 8),
+            scroll.leadingAnchor.constraint(equalTo: v.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: v.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: abspielen.topAnchor, constant: -10),
+            status.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 14),
+            status.centerYAnchor.constraint(equalTo: abspielen.centerYAnchor),
+            neu.trailingAnchor.constraint(equalTo: abspielen.leadingAnchor, constant: -8),
+            neu.centerYAnchor.constraint(equalTo: abspielen.centerYAnchor),
+            abspielen.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -12),
+            abspielen.bottomAnchor.constraint(equalTo: v.bottomAnchor, constant: -12),
+        ])
+        p.contentView = v
+        p.center()
+        aufnahmenFenster = p
+        aufnahmenTabelle = tabelle
+        aufnahmenSuche = suche
+        aufnahmenStatus = status
+    }
+    @objc func ladeAufnahmenKnopf() { ladeAufnahmen() }
+    func ladeAufnahmen() {
+        aufnahmenStatus?.stringValue = "Lade Aufnahmen …"
+        guard let url = URL(string: "\(server)/api/dvr/entry/grid_finished?limit=2000") else { return }
+        netz.dataTask(with: url) { [weak self] data, antwort, _ in
+            let code = (antwort as? HTTPURLResponse)?.statusCode ?? 0
+            let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            let eintraege = (json?["entries"] as? [[String: Any]]) ?? []
+            let liste: [Aufnahme] = eintraege.compactMap { e in
+                guard let uuid = e["uuid"] as? String else { return nil }
+                func txt(_ k: String) -> String { (e[k] as? String) ?? "" }
+                func zahl(_ k: String) -> Double { (e[k] as? NSNumber)?.doubleValue ?? 0 }
+                let titel = txt("disp_title").isEmpty ? "(ohne Titel)" : txt("disp_title")
+                let unter = txt("disp_subtitle").isEmpty ? txt("disp_extratext") : txt("disp_subtitle")
+                let start = zahl("start_real") > 0 ? zahl("start_real") : zahl("start")
+                let ende = zahl("stop_real") > 0 ? zahl("stop_real") : zahl("stop")
+                return Aufnahme(uuid: uuid, titel: titel, untertitel: unter, sender: txt("channelname"), start: start, ende: ende)
+            }.sorted { $0.start > $1.start }
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.aufnahmen = liste
+                self.filtereAufnahmen()
+                if code != 200 {
+                    self.aufnahmenStatus?.stringValue = code == 403 || code == 401
+                        ? "Kein Zugriff – der tvheadend-Benutzer braucht das Recht für Aufnahmen (DVR)."
+                        : "Aufnahmen konnten nicht geladen werden."
+                }
+            }
+        }.resume()
+    }
+    func controlTextDidChange(_ obj: Notification) { filtereAufnahmen() }
+    func filtereAufnahmen() {
+        let such = (aufnahmenSuche?.stringValue ?? "").lowercased()
+        aufnahmenGefiltert = such.isEmpty ? aufnahmen : aufnahmen.filter {
+            ($0.titel + " " + $0.untertitel + " " + $0.sender).lowercased().contains(such)
+        }
+        aufnahmenTabelle?.reloadData()
+        let n = aufnahmenGefiltert.count
+        aufnahmenStatus?.stringValue = n == 1 ? "1 Aufnahme" : "\(n) Aufnahmen"
+    }
+    func numberOfRows(in tableView: NSTableView) -> Int { aufnahmenGefiltert.count }
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        guard let spalte = tableColumn, row < aufnahmenGefiltert.count else { return nil }
+        let a = aufnahmenGefiltert[row]
+        let id = spalte.identifier
+        let feld = (tableView.makeView(withIdentifier: id, owner: self) as? NSTextField) ?? {
+            let f = NSTextField(labelWithString: "")
+            f.identifier = id
+            f.lineBreakMode = .byTruncatingTail
+            return f
+        }()
+        let df = DateFormatter(); df.dateFormat = "dd.MM.yy HH:mm"
+        switch id.rawValue {
+        case "titel":
+            feld.stringValue = a.untertitel.isEmpty ? a.titel : "\(a.titel) – \(a.untertitel)"
+            feld.toolTip = feld.stringValue
+        case "sender": feld.stringValue = a.sender
+        case "datum": feld.stringValue = df.string(from: Date(timeIntervalSince1970: a.start))
+        default: feld.stringValue = "\(Int((a.dauer / 60).rounded())) min"
+        }
+        feld.textColor = id.rawValue == "titel" ? .labelColor : .secondaryLabelColor
+        return feld
+    }
+    @objc func aufnahmeDoppelklick() {
+        guard let t = aufnahmenTabelle else { return }
+        let row = t.clickedRow >= 0 ? t.clickedRow : t.selectedRow
+        guard row >= 0, row < aufnahmenGefiltert.count else { return }
+        spieleAufnahme(aufnahmenGefiltert[row])
+    }
+    func spieleAufnahme(_ a: Aufnahme) {
+        // Wenn der lokale Puffer-Server mit Anmeldung arbeitet, geht VLC mit Zugangsdaten direkt an tvheadend
+        guard let u = a.urlMitAnmeldung else { return }
+        puffer.stoppe()
+        player.stop()
+        aufnahme = a
+        let media = VLCMedia(url: u)
+        media.addOption(":network-caching=1500")
+        media.addOption(":deinterlace=1")
+        media.addOption(":deinterlace-mode=yadif")
+        aufnahmeMedia = media
+        player.media = media
+        player.rate = 1
+        aufholen = false
+        pausiert = false
+        player.play()
+        segment?.selectedSegment = -1
+        weitereMenue?.setTitle("Weitere")
+        window.title = "\(a.titel) – Aufnahme"
+        sendungStart = 0; sendungEnde = 0
+        zeige(a.titel, tip: a.untertitel.isEmpty ? a.titel : a.untertitel)
+        zeigeVersatz()
+        window.makeKeyAndOrderFront(nil)
+    }
 
     // MARK: Infoleiste unten
     func baueInhalt() -> NSView {
@@ -1002,6 +1242,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         senderMenu.addItem(runter)
         senderMenu.addItem(hoch)
         senderMenu.addItem(.separator())
+        let aufnItem = NSMenuItem(title: "Aufnahmen …", action: #selector(aufnahmenZeigen), keyEquivalent: "a")
+        aufnItem.keyEquivalentModifierMask = [.command, .shift]
+        senderMenu.addItem(aufnItem)
+        senderMenu.addItem(.separator())
         senderMenu.addItem(withTitle: "Favoriten bearbeiten …", action: #selector(favoritenBearbeiten), keyEquivalent: "e")
         senderMenu.addItem(withTitle: "Aktuellen Sender zu Favoriten", action: #selector(favoritHinzufuegen), keyEquivalent: "d")
         senderMenu.addItem(withTitle: "Aktuellen Sender aus Favoriten entfernen", action: #selector(favoritEntfernen), keyEquivalent: "")
@@ -1209,6 +1453,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         appMenu.addItem(withTitle: "Flimmerkiste beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         haupt.addItem(appItem)
+
+        // Bearbeiten-Menü, damit Kopieren/Einfügen in Textfeldern funktioniert
+        let bearbItem = NSMenuItem()
+        let bearb = NSMenu(title: "Bearbeiten")
+        bearb.addItem(withTitle: "Ausschneiden", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        bearb.addItem(withTitle: "Kopieren", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        bearb.addItem(withTitle: "Einfügen", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        bearb.addItem(withTitle: "Alles auswählen", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        bearbItem.submenu = bearb
+        haupt.addItem(bearbItem)
 
         let senderItem = NSMenuItem()
         baueSenderMenue()
