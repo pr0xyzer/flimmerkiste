@@ -35,7 +35,7 @@
 The ready-made app is available as a ZIP under [Releases](https://github.com/pr0xyzer/flimmerkiste/releases/latest) – no Xcode, no building.
 
 1. Download the ZIP, unzip it and drag **Flimmerkiste.app** into your **Applications** folder.
-2. Double-click to open. From version 1.7 the app is notarised by Apple, so macOS only asks once whether you want to open it.
+2. Double-click to open. From version 1.8 the app is notarised by Apple, so macOS only asks once whether you want to open it.
 
 Runs on macOS 13 or later, on Apple Silicon and Intel.
 

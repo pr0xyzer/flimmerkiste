@@ -28,7 +28,7 @@
 ## Télécharger
 
 1. Télécharge le ZIP sous [Releases](https://github.com/pr0xyzer/flimmerkiste/releases/latest), décompresse-le et glisse **Flimmerkiste.app** dans **Applications**.
-2. Double-clique pour l'ouvrir. Depuis la version 1.7, l'app est notarisée par Apple : macOS demande seulement une fois si tu veux l'ouvrir.
+2. Double-clique pour l'ouvrir. Depuis la version 1.8, l'app est notarisée par Apple : macOS demande seulement une fois si tu veux l'ouvrir.
 
 Fonctionne sous macOS 13 ou plus récent, sur Apple Silicon et Intel.
 

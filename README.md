@@ -34,7 +34,7 @@
 Unter [Releases](https://github.com/pr0xyzer/flimmerkiste/releases/latest) gibt es die fertige App als ZIP – ohne Xcode, ohne Bauen.
 
 1. ZIP herunterladen, entpacken und **Flimmerkiste.app** in den Ordner **Programme** ziehen.
-2. Doppelklick zum Öffnen. Die App ist ab Version 1.7 von Apple notarisiert, macOS fragt nur einmal kurz nach, ob du sie öffnen willst.
+2. Doppelklick zum Öffnen. Die App ist ab Version 1.8 von Apple notarisiert, macOS fragt nur einmal kurz nach, ob du sie öffnen willst.
 
 Läuft auf macOS 13 oder neuer, auf Apple Silicon und Intel.
 

@@ -1,9 +1,12 @@
 # Änderungen
 
+## 1.8
+
+- Die App ist jetzt **von Apple notarisiert** – die Warnung „nicht verifizierter Entwickler“ beim ersten Öffnen entfällt
+
 ## 1.7
 
 - Neu: **Flimmerkiste unterstützen** – Spendenlink per PayPal im App-Menü und im Fenster *Über Flimmerkiste*
-- Die App ist jetzt **von Apple notarisiert** – die Warnung „nicht verifizierter Entwickler“ beim ersten Öffnen entfällt
 
 ## 1.6
 

@@ -28,7 +28,7 @@
 ## Downloaden
 
 1. Download de ZIP onder [Releases](https://github.com/pr0xyzer/flimmerkiste/releases/latest), pak hem uit en sleep **Flimmerkiste.app** naar **Programma's**.
-2. Dubbelklik om te openen. Vanaf versie 1.7 is de app door Apple genotariseerd, macOS vraagt alleen één keer of je hem wilt openen.
+2. Dubbelklik om te openen. Vanaf versie 1.8 is de app door Apple genotariseerd, macOS vraagt alleen één keer of je hem wilt openen.
 
 Werkt op macOS 13 of nieuwer, op Apple Silicon en Intel.
 
