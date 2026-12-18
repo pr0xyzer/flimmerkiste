@@ -61,6 +61,9 @@ for s in 16 32 128 256 512; do
   sips -z $((s*2)) $((s*2)) icon.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+# Versteckte Finder-/iCloud-Zusatzinfos entfernen, sonst verweigert codesign die Signatur
+xattr -cr "$APP"
+
 # Signieren: mit „Developer ID Application“-Zertifikat, falls im Schlüsselbund vorhanden, sonst ad hoc
 IDENTITAET=$(security find-identity -v -p codesigning 2>/dev/null | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')
 if [ -n "$IDENTITAET" ]; then
