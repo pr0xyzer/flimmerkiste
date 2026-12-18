@@ -1,5 +1,17 @@
 # Änderungen
 
+## 1.9.2
+
+**Fehlerbehebungen**
+
+- Beendet man die App während einer Aufnahme, wird der Gesehen-Stand jetzt zuverlässig noch an tvheadend (und damit Kodi) übertragen
+- Ein Doppelklick auf „Jetzt installieren“ startet das Update nicht mehr zweimal
+
+**Sicherheit**
+
+- Das Update prüft zusätzlich, dass wirklich die angekündigte, neuere Version geladen wurde – ältere Versionen lassen sich nicht unterschieben
+- Strengere Signaturprüfung: Die App lädt nur noch Programmteile, die mit demselben Zertifikat signiert sind
+
 ## 1.9.1
 
 - Kleine Wartungsversion, um die neuen Updates mit einem Klick auszuprobieren: Wer 1.9 hat, wird über *Jetzt installieren* automatisch auf 1.9.1 gebracht

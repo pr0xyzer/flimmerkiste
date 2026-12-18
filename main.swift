@@ -337,6 +337,7 @@ func tvhPost(_ pfad: String, _ werte: [String: String], fertig: @escaping (Bool)
     tvhPostAntwort(pfad, werte) { ok, _ in fertig(ok) }
 }
 // wie tvhPost, liefert zusätzlich die Antwort von tvheadend (als Text)
+var offeneAnfragen = 0     // nur auf dem Hauptthread ändern
 func tvhPostAntwort(_ pfad: String, _ werte: [String: String], fertig: @escaping (Bool, String) -> Void) {
     guard let url = URL(string: "\(server)/\(pfad)") else { fertig(false, ""); return }
     var r = URLRequest(url: url)
@@ -345,10 +346,11 @@ func tvhPostAntwort(_ pfad: String, _ werte: [String: String], fertig: @escaping
     var c = URLComponents()
     c.queryItems = werte.map { URLQueryItem(name: $0.key, value: $0.value) }
     r.httpBody = (c.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
+    offeneAnfragen += 1
     netz.dataTask(with: r) { data, antwort, _ in
         let ok = ((antwort as? HTTPURLResponse)?.statusCode ?? 0) == 200
         let text = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-        DispatchQueue.main.async { fertig(ok, text) }
+        DispatchQueue.main.async { offeneAnfragen -= 1; fertig(ok, text) }
     }.resume()
 }
 func frage(_ titel: String, _ text: String, ja: String, in fenster: NSWindow?, fertig: @escaping () -> Void) {
@@ -981,6 +983,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         if miniModus, let r = vorMini?.rahmen { window.setFrame(r, display: false) }
         if aufnahme != nil { merkeStand(endgueltig: true) }
         player.stop(); puffer.stoppe(); aktualisiereWachhalten(aus: true)
+        // Gesehen-Stand noch an tvheadend schicken, bevor die App weg ist (höchstens 2 s warten)
+        let bis = Date().addingTimeInterval(2)
+        while offeneAnfragen > 0 && Date() < bis { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
     }
 
     // MARK: Wiedergabe
@@ -2404,7 +2409,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
         return FileManager.default.isWritableFile(atPath: app.deletingLastPathComponent().path)
     }
     /// Prüft, ob die neue App vom selben Team signiert und von Apple notarisiert ist
-    func istVertrauenswuerdig(_ neu: URL, team: String) -> Bool {
+    func istVertrauenswuerdig(_ neu: URL, team: String, version: String) -> Bool {
         var code: SecStaticCode?
         var anforderung: SecRequirement?
         let text = "anchor apple generic and certificate leaf[subject.OU] = \"\(team)\" and notarized"
@@ -2412,11 +2417,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
               SecRequirementCreateWithString(text as CFString, [], &anforderung) == errSecSuccess, let r = anforderung else { return false }
         let pruefung = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate)
         guard SecStaticCodeCheckValidity(c, pruefung, r) == errSecSuccess else { return false }
-        let id = Bundle(url: neu)?.bundleIdentifier
-        return id == Bundle.main.bundleIdentifier
+        // gleiche App, und wirklich die angekündigte, neuere Version (kein Zurückspielen alter Versionen)
+        guard let b = Bundle(url: neu), b.bundleIdentifier == Bundle.main.bundleIdentifier,
+              let v = b.infoDictionary?["CFBundleShortVersionString"] as? String, v == version else { return false }
+        let jetzt = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        return istNeuer(v, als: jetzt)
     }
+    var updateLaeuft = false
     func installiereUpdate(von paket: URL, version: String, seite: String) {
-        guard let team = teamID(Bundle.main.bundleURL) else { return }
+        guard !updateLaeuft, let team = teamID(Bundle.main.bundleURL) else { return }
+        updateLaeuft = true
         // kleines Fenster mit Fortschrittsbalken
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 360, height: 90), styleMask: [.titled], backing: .buffered, defer: false)
         panel.title = "Flimmerkiste"
@@ -2434,6 +2444,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
 
         func fehler(_ grund: String) {
             DispatchQueue.main.async {
+                self.updateLaeuft = false
                 panel.close()
                 NSLog("Update: %@", grund)
                 let a = NSAlert()
@@ -2473,7 +2484,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
                     fehler(L("Das Paket enthält keine Flimmerkiste.app.")); return
                 }
                 // nur eine vom selben Team signierte und notarisierte App einspielen
-                guard self.istVertrauenswuerdig(neu, team: team) else {
+                guard self.istVertrauenswuerdig(neu, team: team, version: version) else {
                     fehler(L("Die heruntergeladene App ist nicht korrekt signiert und wurde deshalb nicht installiert.")); return
                 }
                 // Hilfsskript: wartet, bis die App beendet ist, tauscht sie aus und startet die neue
