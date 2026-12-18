@@ -61,7 +61,32 @@ for s in 16 32 128 256 512; do
   sips -z $((s*2)) $((s*2)) icon.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
-codesign --force --deep --sign - "$APP"
+# Signieren: mit „Developer ID Application“-Zertifikat, falls im Schlüsselbund vorhanden, sonst ad hoc
+IDENTITAET=$(security find-identity -v -p codesigning 2>/dev/null | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')
+if [ -n "$IDENTITAET" ]; then
+  echo "Signiere mit: $IDENTITAET"
+  RECHTE="$(mktemp -d)/rechte.plist"
+  cat > "$RECHTE" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
+  <key>com.apple.security.cs.disable-library-validation</key><true/>
+</dict></plist>
+PLIST
+  # zuerst alles Ausführbare in VLCKit, dann das Framework, zuletzt die App (mit Hardened Runtime für die Notarisierung)
+  find "$APP/Contents/Frameworks" -type f | while read -r F; do
+    if file "$F" | grep -q "Mach-O"; then
+      codesign --force --timestamp --options runtime --sign "$IDENTITAET" "$F"
+    fi
+  done
+  codesign --force --timestamp --options runtime --sign "$IDENTITAET" "$APP/Contents/Frameworks/VLCKit.framework"
+  codesign --force --timestamp --options runtime --entitlements "$RECHTE" --sign "$IDENTITAET" "$APP"
+  codesign --verify --deep --strict "$APP" && echo "Signatur in Ordnung."
+else
+  echo "Kein „Developer ID Application“-Zertifikat gefunden – signiere ad hoc."
+  codesign --force --deep --sign - "$APP"
+fi
 rm -rf "/Applications/$APP"
 cp -R "$APP" /Applications/
 echo "Fertig: /Applications/$APP"
