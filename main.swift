@@ -2334,6 +2334,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
             let tag = (json?["tag_name"] as? String) ?? ""
             let seite = (json?["html_url"] as? String) ?? "\(githubURL)/releases/latest"
             let notizen = (json?["body"] as? String) ?? ""
+            // fertige App-Datei des Releases (nur von github.com)
+            let paket = (json?["assets"] as? [[String: Any]])?
+                .first { (($0["name"] as? String) ?? "").hasPrefix("Flimmerkiste") && (($0["name"] as? String) ?? "").hasSuffix(".zip") }
+            let paketURL = (paket?["browser_download_url"] as? String).flatMap { $0.hasPrefix("https://github.com/") ? URL(string: $0) : nil }
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 if !stumm && self.aufnahme == nil { self.sendungEnde = 0; self.ladeEPG() }  // Infoleiste wieder mit dem Programm füllen
@@ -2363,7 +2367,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
                     .prefix(3).joined(separator: "\n")
                 if !kurz.isEmpty { text += "\n\n" + kurz }
                 a.informativeText = text
-                a.addButton(withTitle: L("Herunterladen"))
+                let selbst = paketURL != nil && self.kannSichSelbstErsetzen()
+                a.addButton(withTitle: selbst ? L("Jetzt installieren") : L("Herunterladen"))
                 a.addButton(withTitle: L("Später"))
                 a.addButton(withTitle: L("Diese Version überspringen"))
                 self.zeigeHinweis(a) { antwort in
@@ -2371,7 +2376,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
                     case .alertFirstButtonReturn:
                         // nur Seiten auf github.com öffnen
                         let ziel = seite.hasPrefix("https://github.com/") ? seite : "\(githubURL)/releases/latest"
-                        if let u = URL(string: ziel) { NSWorkspace.shared.open(u) }
+                        if selbst, let p = paketURL {
+                            self.installiereUpdate(von: p, version: neu, seite: ziel)
+                        } else if let u = URL(string: ziel) { NSWorkspace.shared.open(u) }
                     case .alertThirdButtonReturn:
                         self.defaults.set(neu, forKey: "updateUebersprungen")
                     default: break
@@ -2379,6 +2386,124 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSW
                 }
             }
         }.resume()
+    }
+    // MARK: Update selbst installieren
+    /// Team-ID, mit der eine App signiert ist (nil bei selbst gebauten, ad hoc signierten Versionen)
+    func teamID(_ url: URL) -> String? {
+        var code: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let c = code else { return nil }
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(c, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let d = info as? [String: Any] else { return nil }
+        return d[kSecCodeInfoTeamIdentifier as String] as? String
+    }
+    /// Nur eine signierte App, die in einem beschreibbaren Ordner liegt, darf sich selbst ersetzen
+    func kannSichSelbstErsetzen() -> Bool {
+        let app = Bundle.main.bundleURL
+        guard teamID(app) != nil, !app.path.contains("/AppTranslocation/") else { return false }
+        return FileManager.default.isWritableFile(atPath: app.deletingLastPathComponent().path)
+    }
+    /// Prüft, ob die neue App vom selben Team signiert und von Apple notarisiert ist
+    func istVertrauenswuerdig(_ neu: URL, team: String) -> Bool {
+        var code: SecStaticCode?
+        var anforderung: SecRequirement?
+        let text = "anchor apple generic and certificate leaf[subject.OU] = \"\(team)\" and notarized"
+        guard SecStaticCodeCreateWithPath(neu as CFURL, [], &code) == errSecSuccess, let c = code,
+              SecRequirementCreateWithString(text as CFString, [], &anforderung) == errSecSuccess, let r = anforderung else { return false }
+        let pruefung = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate)
+        guard SecStaticCodeCheckValidity(c, pruefung, r) == errSecSuccess else { return false }
+        let id = Bundle(url: neu)?.bundleIdentifier
+        return id == Bundle.main.bundleIdentifier
+    }
+    func installiereUpdate(von paket: URL, version: String, seite: String) {
+        guard let team = teamID(Bundle.main.bundleURL) else { return }
+        // kleines Fenster mit Fortschrittsbalken
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 360, height: 90), styleMask: [.titled], backing: .buffered, defer: false)
+        panel.title = "Flimmerkiste"
+        panel.isReleasedWhenClosed = false
+        let text = NSTextField(labelWithString: LF("Lade Flimmerkiste %@ …", version))
+        text.frame = NSRect(x: 20, y: 52, width: 320, height: 18)
+        let balken = NSProgressIndicator(frame: NSRect(x: 20, y: 24, width: 320, height: 16))
+        balken.isIndeterminate = false
+        balken.minValue = 0; balken.maxValue = 1
+        panel.contentView?.addSubview(text)
+        panel.contentView?.addSubview(balken)
+        panel.center()
+        panel.level = .floating
+        panel.makeKeyAndOrderFront(nil)
+
+        func fehler(_ grund: String) {
+            DispatchQueue.main.async {
+                panel.close()
+                NSLog("Update: %@", grund)
+                let a = NSAlert()
+                a.messageText = L("Update fehlgeschlagen")
+                a.informativeText = grund + "\n\n" + L("Du kannst die neue Version auch selbst von GitHub laden.")
+                a.addButton(withTitle: L("Herunterladen"))
+                a.addButton(withTitle: L("Später"))
+                self.zeigeHinweis(a) { antwort in
+                    if antwort == .alertFirstButtonReturn, let u = URL(string: seite) { NSWorkspace.shared.open(u) }
+                }
+            }
+        }
+
+        var beobachter: NSKeyValueObservation?
+        let aufgabe = URLSession.shared.downloadTask(with: paket) { datei, antwort, f in
+            beobachter?.invalidate()
+            guard let datei = datei, (antwort as? HTTPURLResponse)?.statusCode == 200 else {
+                fehler(f?.localizedDescription ?? L("Die Datei konnte nicht geladen werden.")); return
+            }
+            let fm = FileManager.default
+            let ordner = fm.temporaryDirectory.appendingPathComponent("flimmerkiste-update-\(UUID().uuidString)")
+            let zip = ordner.appendingPathComponent("update.zip")
+            do {
+                try fm.createDirectory(at: ordner, withIntermediateDirectories: true)
+                try fm.moveItem(at: datei, to: zip)
+            } catch { fehler(error.localizedDescription); return }
+            DispatchQueue.main.async { text.stringValue = L("Prüfe die neue Version …"); balken.isIndeterminate = true; balken.startAnimation(nil) }
+            DispatchQueue.global().async {
+                // entpacken
+                let ditto = Process()
+                ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+                ditto.arguments = ["-x", "-k", zip.path, ordner.path]
+                do { try ditto.run() } catch { fehler(error.localizedDescription); return }
+                ditto.waitUntilExit()
+                let neu = ordner.appendingPathComponent("Flimmerkiste.app")
+                guard ditto.terminationStatus == 0, fm.fileExists(atPath: neu.path) else {
+                    fehler(L("Das Paket enthält keine Flimmerkiste.app.")); return
+                }
+                // nur eine vom selben Team signierte und notarisierte App einspielen
+                guard self.istVertrauenswuerdig(neu, team: team) else {
+                    fehler(L("Die heruntergeladene App ist nicht korrekt signiert und wurde deshalb nicht installiert.")); return
+                }
+                // Hilfsskript: wartet, bis die App beendet ist, tauscht sie aus und startet die neue
+                let skript = ordner.appendingPathComponent("tauschen.sh")
+                let inhalt = """
+                #!/bin/sh
+                while kill -0 "$1" 2>/dev/null; do sleep 0.3; done
+                ALT="$2.alt-$$"
+                if mv "$2" "$ALT"; then
+                  if mv "$3" "$2"; then rm -rf "$ALT"; else mv "$ALT" "$2"; fi
+                fi
+                open "$2"
+                rm -rf "$4"
+                """
+                do { try inhalt.write(to: skript, atomically: true, encoding: .utf8) } catch { fehler(error.localizedDescription); return }
+                let tauschen = Process()
+                tauschen.executableURL = URL(fileURLWithPath: "/bin/sh")
+                tauschen.arguments = [skript.path, String(ProcessInfo.processInfo.processIdentifier),
+                                      Bundle.main.bundleURL.path, neu.path, ordner.path]
+                do { try tauschen.run() } catch { fehler(error.localizedDescription); return }
+                DispatchQueue.main.async {
+                    text.stringValue = L("Starte neu …")
+                    NSApp.terminate(nil)
+                }
+            }
+        }
+        beobachter = aufgabe.progress.observe(\.fractionCompleted) { p, _ in
+            DispatchQueue.main.async { balken.doubleValue = p.fractionCompleted }
+        }
+        aufgabe.resume()
     }
     func istNeuer(_ a: String, als b: String) -> Bool {
         let x = a.split(separator: ".").map { Int($0) ?? 0 }

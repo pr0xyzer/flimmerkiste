@@ -90,8 +90,13 @@ else
   echo "Kein „Developer ID Application“-Zertifikat gefunden – signiere ad hoc."
   codesign --force --deep --sign - "$APP"
 fi
-rm -rf "/Applications/$APP"
-cp -R "$APP" /Applications/
-echo "Fertig: /Applications/$APP"
-touch "/Applications/$APP"
-open "/Applications/$APP"
+# Mit OHNE_INSTALL=1 nur bauen, die App in /Applications bleibt unverändert (zum Testen von Updates)
+if [ -n "$OHNE_INSTALL" ]; then
+  echo "Fertig: $APP (nicht installiert)"
+else
+  rm -rf "/Applications/$APP"
+  cp -R "$APP" /Applications/
+  echo "Fertig: /Applications/$APP"
+  touch "/Applications/$APP"
+  open "/Applications/$APP"
+fi

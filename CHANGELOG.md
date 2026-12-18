@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.9.1
+
+- Kleine Wartungsversion, um die neuen Updates mit einem Klick auszuprobieren: Wer 1.9 hat, wird über *Jetzt installieren* automatisch auf 1.9.1 gebracht
+
+## 1.9
+
+- Neu: **Updates mit einem Klick** – bei einer neuen Version lädt die Flimmerkiste sie selbst herunter, prüft die Apple-Signatur, ersetzt sich und startet neu
+
 ## 1.8
 
 - Die App ist jetzt **von Apple notarisiert** – die Warnung „nicht verifizierter Entwickler“ beim ersten Öffnen entfällt
